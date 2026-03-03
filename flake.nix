@@ -3,6 +3,7 @@
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-25.11";
+    nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
     home-manager = {
       url = "github:nix-community/home-manager/release-25.11";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -13,13 +14,22 @@
     };
   };
 
-  outputs = { self, nixpkgs, home-manager, nix-index-database }: {
+  outputs = { self, nixpkgs, nixpkgs-unstable, home-manager, nix-index-database }: {
 
     nixosConfigurations.l14 = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
       modules = [
-        nix-index-database.darwinModules.nix-index
-        ./configuration.nix
+        nix-index-database.nixosModules.default
+        ./nodes/t460/configuration.nix
+      ];
+    };
+
+    nixosConfigurations.kista = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      specialArgs = { pkgs-unstable = nixpkgs-unstable { config.allowUnfree = true; config.cudaCapabilities = [ "6.1" ]; }; };
+      modules = [
+        nix-index-database.nixosModules.default
+        ./nodes/t460/configuration.nix
       ];
     };
 
