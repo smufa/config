@@ -421,7 +421,7 @@
   #     storage.local.path = "/var/lib/authelia-main/db.sqlite3";
   #     notifier.filesystem.filename = "/var/lib/authelia-main/notification.txt";
   #   };
-  };
+  # };
   
   services.caddy = {
     enable = true;

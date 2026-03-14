@@ -26,10 +26,10 @@
 
     nixosConfigurations.kista = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
-      specialArgs = { pkgs-unstable = nixpkgs-unstable { config.allowUnfree = true; config.cudaCapabilities = [ "6.1" ]; }; };
+      specialArgs = { pkgs-unstable = import nixpkgs-unstable { system = "x86_64-linux"; config.allowUnfree = true; config.cudaCapabilities = [ "6.1" ]; }; };
       modules = [
         nix-index-database.nixosModules.default
-        ./nodes/t460/configuration.nix
+        ./nodes/kista/configuration.nix
       ];
     };
 
