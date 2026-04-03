@@ -16,6 +16,14 @@
 
   outputs = { self, nixpkgs, nixpkgs-unstable, home-manager, nix-index-database }: {
 
+    nixosConfigurations.tablet = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = [
+        nix-index-database.nixosModules.default
+        ./nodes/tablet/configuration.nix
+      ];
+    };
+
     nixosConfigurations.l14 = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
       modules = [
