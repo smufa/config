@@ -37,12 +37,17 @@
 	{
           pubkey = "MZkytHBVhrLKqyR6DMUygURqxZ3jgZntTQn/TisWEgA=";
           address = "10.2.2.2";
+	  endpoint = "enei.si:23568"
         }
 	{
           pubkey = "xw60N9Tu+zsci+lTGs367UdefeUoomyexpXOoDGM+T4=";
           address = "10.2.2.1";
 	  endpoint = "enei.si:23568";
         }
+	{
+	  pubkey = "MI9UbxZfTpB35ve+8L/3JaKpldplW3sv15rXYEiQtXo="
+	  address = "10.2.2.4"
+	}
       ];
     };
   };
