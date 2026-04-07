@@ -24,6 +24,14 @@
       ];
     };
 
+    nixosConfigurations.bc250 = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = [
+        nix-index-database.nixosModules.default
+        ./nodes/bc250/configuration.nix
+      ];
+    };
+
     nixosConfigurations.l14 = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
       modules = [
