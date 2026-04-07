@@ -104,7 +104,10 @@
       interface = "mesh";
       lan_discovery = true;
       peers = [
-
+	{
+          pubkey = "MZkytHBVhrLKqyR6DMUygURqxZ3jgZntTQn/TisWEgA=";
+          address = "10.2.2.2";
+        }
       ];
     };
   };

@@ -28,7 +28,7 @@
       system = "x86_64-linux";
       modules = [
         nix-index-database.nixosModules.default
-        ./nodes/t460/configuration.nix
+        ./nodes/l14/configuration.nix
       ];
     };
 
