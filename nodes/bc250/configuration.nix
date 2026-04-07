@@ -45,8 +45,9 @@
 	  endpoint = "enei.si:23568";
         }
 	{
-	  pubkey = "MI9UbxZfTpB35ve+8L/3JaKpldplW3sv15rXYEiQtXo="
-	  address = "10.2.2.4"
+	  pubkey = "MI9UbxZfTpB35ve+8L/3JaKpldplW3sv15rXYEiQtXo=";
+	  address = "10.2.2.4";
+	  endpoint = "enei.si:23568";
 	}
       ];
     };
