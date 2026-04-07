@@ -78,12 +78,38 @@
     defaultGateway = "84.255.192.1";
     nameservers = [ "1.1.1.1" ];
   };
-  networking.firewall.trustedInterfaces = [ "wlp7s0" ];
+  networking.firewall.trustedInterfaces = [ "wlp7s0" "mesh" ];
   services.dnsmasq.enable = true;
   services.dnsmasq.settings = {
     "server" = [ "/#/" ]; # Forward everything not matched to the default DNS
     "address" = [ "/enei.si/192.168.64.69" ];
   };
+
+  networking.wireguard.interfaces = {
+    mesh = {
+      listenPort = 23568;
+      ips = ["10.2.2.1/24"];
+
+      privateKeyFile = "/var/lib/wgautomesh/mesh.key";
+    };
+  };
+
+  services.wgautomesh = {
+    enable = true;
+    openFirewall = true;
+    enablePersistence = true;
+    enableGossipEncryption = true;
+    gossipSecretFile = "/var/lib/wgautomesh/gossip";
+    settings = {
+      interface = "mesh";
+      lan_discovery = true;
+      peers = [
+
+      ];
+    };
+  };
+
+
   # Set your time zone.
   time.timeZone = "Europe/Ljubljana";
 
