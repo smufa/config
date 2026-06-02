@@ -47,6 +47,37 @@
   services.displayManager.gdm.enable = true;
   services.desktopManager.gnome.enable = true;
 
+  powerManagement.enable = true;
+  environment.gnome.excludePackages = with pkgs; [
+    # baobab      # disk usage analyze
+    # cheese # photo booth
+    # eog         # image viewer
+    # epiphany    # web browser
+    gedit # text editor
+    # simple-scan # document scanner
+    # totem       # video player
+    yelp # help viewer
+    # evince      # document viewer
+    # file-roller # archive manager
+    geary # email client
+    # seahorse    # password manager
+    gnome-console
+    gnome-software
+    # these should be self explanatory
+    # gnome-calculator gnome-calendar gnome-characters gnome-clocks gnome-contacts
+    # gnome-font-viewer gnome-logs gnome-maps gnome-music gnome-photos gnome-screenshot
+    # gnome-system-monitor gnome-weather gnome-disk-utility pkgs.gnome-connections
+  ];
+
+  virtualisation = {
+    containers.enable = true;
+    podman = {
+      enable = true;
+      dockerCompat = true;
+      defaultNetwork.settings.dns_enabled = true; # Required for containers under podman-compose to be able to talk to each other.
+    };
+  };
+
   # Configure keymap in X11
   services.xserver.xkb = {
     layout = "us";
@@ -82,7 +113,6 @@
     extraGroups = [ "networkmanager" "wheel" ];
     packages = with pkgs; [
       micro
-      git
     #  thunderbird
     ];
   };
@@ -96,11 +126,35 @@
   # List packages installed in system profile. To search, run:
   # $ nix search wget
   environment.systemPackages = with pkgs; [
-  #  vim # Do not forget to add an editor to edit configuration.nix! The Nano editor is also installed by default.
-  #  wget
+    git
+    gnome-terminal
+    distrobox
+    nil
+    gnome-tweaks
   ];
   services.flatpak.enable = true;
   xdg.portal.enable = true;
+  programs.nix-ld.enable = true;
+
+  programs.nix-index-database.comma.enable = true;
+
+  services.fwupd.enable = true;
+
+  boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
+
+  services.keyd = {
+    enable = true;
+    keyboards = {
+      default = {
+        ids = [ "*" ];
+        settings = {
+          main = {
+            rightalt = "noop";
+          };
+        };
+      };
+    };
+  };
 
   # Some programs need SUID wrappers, can be configured further or are
   # started in user sessions.
@@ -119,7 +173,7 @@
   # networking.firewall.allowedTCPPorts = [ ... ];
   # networking.firewall.allowedUDPPorts = [ ... ];
   # Or disable the firewall altogether.
-  # networking.firewall.enable = false;
+  networking.firewall.enable = false;
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
   # This value determines the NixOS release from which the default
