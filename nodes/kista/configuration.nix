@@ -401,7 +401,7 @@
     enable = true;
     package = pkgs.caddy.withPlugins {
       plugins = [ "github.com/mholt/caddy-webdav@v0.0.0-20260127042217-fa2f366b0d75" ];
-      hash = "sha256-iChHzH1OEiLD6nscDBVLYp4dOBiLpK/wIEvd71S0EDI=";
+      hash = "sha256-sbh4N0wFWHgoF4qR/LrHYbFQs10FcY8E1KMBO6GsbI4=";
     };
     globalConfig = ''
       order webdav before file_server
