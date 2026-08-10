@@ -1,5 +1,6 @@
 {
   lib,
+  pkgs,
   ...
 }:
 
@@ -61,11 +62,23 @@
 
   programs.nix-index-database.comma.enable = true;
 
+  # fish as the default shell (nix PATH integration required by the
+  # users.users.enei.shell assertion; user config comes from home-manager).
+  programs.fish.enable = true;
+
   # Base user account; hosts add their own extraGroups/packages.
   users.users.enei = {
     isNormalUser = true;
     description = "enei";
+    # fish as the login shell (configured by home-manager).
+    shell = pkgs.fish;
   };
+
+  # home-manager CLI, needed to apply the standalone home config
+  # (home-manager switch --flake .#enei-gui / .#enei-headless).
+  environment.systemPackages = [
+    pkgs.home-manager
+  ];
 
   system.stateVersion = "25.11";
 }

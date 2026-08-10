@@ -109,6 +109,25 @@ function findFlakeRoot(start: string): string | null {
   }
 }
 
+/** Try to detect the local hostname (e.g. 'tablet'). */
+function detectHost(): string | undefined {
+  for (const p of ["/etc/hostname", "/proc/sys/kernel/hostname"]) {
+    try {
+      const h = require("node:fs").readFileSync(p, "utf8").trim();
+      if (h) return h;
+    } catch {
+      /* ignore */
+    }
+  }
+  return undefined;
+}
+
+/** Pick the home config for this machine: headless hosts get enei-headless. */
+function detectHomeConfig(): string {
+  const host = detectHost();
+  return host === "bc250" ? "enei-headless" : "enei-gui";
+}
+
 function summarizeOutput(output: string, max = 4000): string {
   const t = output.trim();
   if (t.length <= max) return t;
@@ -124,14 +143,15 @@ export default function (pi: ExtensionAPI) {
     name: "home_manager",
     label: "Home Manager",
     description:
-      "Build or apply the home-manager configuration for the current user with `home-manager --flake .#<user>`. " +
+      "Build or apply the home-manager configuration with `home-manager --flake .#<user>`. " +
       "Runs unprivileged (no root needed). The tool prompts the user for confirmation before switching. " +
       "Actions: switch (default), build, dry-build. " +
-      "Fails with a clear message when the home-manager CLI is not installed.",
+      "User defaults to 'enei-gui' on desktop hosts and 'enei-headless' on servers (bc250), " +
+      "override with the user param. Fails with a clear message when the home-manager CLI is not installed.",
     promptSnippet: "Build or apply the home-manager configuration (home_manager)",
     parameters: Type.Object({
       user: Type.Optional(
-        Type.String({ description: "homeConfigurations attr name (default: 'enei')" }),
+        Type.String({ description: "homeConfigurations attr name (default: 'enei-gui' / 'enei-headless' by host)" }),
       ),
       action: Type.Optional(
         StringEnum(ACTIONS, { description: "home-manager action (default: switch)" }),
@@ -149,7 +169,7 @@ export default function (pi: ExtensionAPI) {
       ),
     }),
     async execute(_toolCallId, params, signal, onUpdate, ctx) {
-      const user = params.user ?? "enei";
+      const user = params.user ?? detectHomeConfig();
       const action: Action = (params.action ?? "switch") as Action;
       if (!ACTIONS.includes(action)) {
         throw new Error(`Invalid action "${params.action}". Valid actions: ${ACTIONS.join(", ")}`);
@@ -222,9 +242,9 @@ export default function (pi: ExtensionAPI) {
   });
 
   pi.registerCommand("home-switch", {
-    description: "Apply the home-manager config. Usage: /home-switch [user] (default user: enei)",
+    description: "Apply the home-manager config. Usage: /home-switch [enei-gui|enei-headless] (default: detected by host)",
     handler: async (args, ctx) => {
-      const user = args?.trim() || "enei";
+      const user = args?.trim() || detectHomeConfig();
       const flakeDir = findFlakeRoot(ctx.cwd);
       if (!flakeDir) {
         ctx.ui.notify("/home-switch: no flake.nix found in this directory tree", "error");

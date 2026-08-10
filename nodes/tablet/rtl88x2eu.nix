@@ -1,4 +1,10 @@
-{ lib, stdenv, fetchFromGitHub, kernel, bc }:
+{
+  lib,
+  stdenv,
+  fetchFromGitHub,
+  kernel,
+  bc,
+}:
 
 let
   kernelBuildDir = "${kernel.dev}/lib/modules/${kernel.modDirVersion}/build";
@@ -9,16 +15,19 @@ in
 stdenv.mkDerivation rec {
   pname = "rtl88x2eu";
   version = "20230815";
-  name  = "${pname}-${kernel.version}";
+  name = "${pname}-${kernel.version}";
 
   src = fetchFromGitHub {
-    owner  = "libc0607";
-    repo   = "rtl88x2eu-20230815";
-    rev    = "main";
-    hash   = "sha256-DlUEW5EqpLCgPC+KghY6ivNtFyLDMbEeEcVPvuEeACo="; # keep your working hash
+    owner = "libc0607";
+    repo = "rtl88x2eu-20230815";
+    rev = "main";
+    hash = "sha256-DlUEW5EqpLCgPC+KghY6ivNtFyLDMbEeEcVPvuEeACo="; # keep your working hash
   };
 
-  hardeningDisable  = [ "pic" "format" ];
+  hardeningDisable = [
+    "pic"
+    "format"
+  ];
   nativeBuildInputs = [ bc ] ++ kernel.moduleBuildDependencies;
 
   postPatch = lib.optionalString stdenv.hostPlatform.isAarch64 ''
@@ -44,8 +53,8 @@ stdenv.mkDerivation rec {
 
   meta = with lib; {
     description = "RTL8812EU/RTL8822EU FPV-focused Linux WiFi driver";
-    homepage    = "https://github.com/libc0607/rtl88x2eu-20230815";
-    license     = licenses.gpl2Only;
-    platforms   = platforms.linux;
+    homepage = "https://github.com/libc0607/rtl88x2eu-20230815";
+    license = licenses.gpl2Only;
+    platforms = platforms.linux;
   };
 }

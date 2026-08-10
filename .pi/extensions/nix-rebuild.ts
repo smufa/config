@@ -116,11 +116,22 @@ function findFlakeRoot(start: string): string | null {
   }
 }
 
-/** Extract nixosConfigurations.<name> attr names from the flake. */
+/** Extract nixosConfigurations host names from the flake (attrset or dotted form). */
 function listHosts(flakeDir: string): string[] {
   try {
     const src = readFileSync(join(flakeDir, "flake.nix"), "utf8");
-    const names = [...src.matchAll(/nixosConfigurations\.([A-Za-z0-9_-]+)/g)].map((m) => m[1]);
+    const names: string[] = [];
+    // Attrset form: nixosConfigurations = { tablet = mkSystem "tablet"; ... };
+    const block = src.match(/nixosConfigurations\s*=\s*\{([\s\S]*?)\n\s*\};/);
+    if (block) {
+      for (const m of block[1].matchAll(/([A-Za-z0-9_-]+)\s*=\s*mkSystem/g)) {
+        names.push(m[1]);
+      }
+    }
+    // Dotted form: nixosConfigurations.tablet = ...
+    for (const m of src.matchAll(/nixosConfigurations\.([A-Za-z0-9_-]+)/g)) {
+      names.push(m[1]);
+    }
     return [...new Set(names)];
   } catch {
     return [];

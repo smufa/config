@@ -11,6 +11,5 @@
     nil
     nixfmt
     helix
-    micro
   ];
 }
