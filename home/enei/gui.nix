@@ -9,6 +9,7 @@
     ./packages-base.nix
     ./packages.nix
     ./dconf.nix
+    ./mosaicwm.nix
   ];
 
   programs.vscodium = {
