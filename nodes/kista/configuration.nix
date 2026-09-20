@@ -6,6 +6,7 @@
   config,
   pkgs,
   pkgs-unstable,
+  copyparty,
   ...
 }:
 
@@ -16,6 +17,8 @@
     # (import "${sources.home-manager}/nixos")
     # "${sources.sops-nix}/modules/sops"
     ../../modules/gui.nix
+    # services.copyparty lives in the copyparty flake, not nixpkgs.
+    copyparty.nixosModules.default
   ];
 
   # sops.defaultSopsFile = ./secrets/secrets.yaml;
@@ -401,6 +404,60 @@
   #   };
   # };
 
+  # Secrets (sops-nix). Only this host declares secrets; the encrypted file
+  # lives in secrets/secrets.yaml and is decrypted at activation using kista's
+  # SSH host key as an age key.
+  sops = {
+    defaultSopsFile = ../../secrets/secrets.yaml;
+    age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
+    secrets."copyparty/enei" = {
+      owner = "copyparty";
+      mode = "0400";
+      restartUnits = [ "copyparty.service" ];
+    };
+  };
+
+  # copyparty — web file server, reverse-proxied by Caddy at
+  # https://datoteke.enei.si. Module docs / all options:
+  # https://github.com/9001/copyparty/blob/hovudstraum/contrib/nixos/modules/copyparty.nix
+  services.copyparty = {
+    enable = true;
+
+    # Only listen on localhost; Caddy terminates TLS and forwards to here.
+    settings = {
+      i = "127.0.0.1";
+      p = 3923; # copyparty's default port
+      no-reload = true;
+      # Trust the reverse proxy for client IPs / URLs.
+      rproxy = 1;
+      xff-hdr = "X-Forwarded-For";
+      no-robots = true;
+      # name = "datoteke.enei.si"; # shown in the web UI / page title
+    };
+
+    # Password comes from sops (see the sops block above).
+    accounts = {
+      enei.passwordFile = config.sops.secrets."copyparty/enei".path;
+    };
+
+    # What gets shared. The attribute name is the URL path, `path` the disk
+    # path (created automatically if missing).
+    volumes = {
+      "/" = {
+        path = "/data/datoteke";
+        access = {
+          r = "*"; # anyone may browse/download
+          rwmd = [ "enei" ]; # enei may upload / move / delete
+        };
+        flags = {
+          e2d = true; # upload database (resumable uploads)
+          scan = 60; # rescan the folder every 60s
+          # nohash = "\\.iso$"; # skip hashing for large ISOs
+        };
+      };
+    };
+  };
+
   services.caddy = {
     enable = true;
     package = pkgs.caddy.withPlugins {
@@ -422,6 +479,10 @@
     # '';
     virtualHosts."rss2notif.enei.si".extraConfig = ''
       reverse_proxy localhost:3000
+    '';
+    # copyparty (see services.copyparty above)
+    virtualHosts."datoteke.enei.si".extraConfig = ''
+      reverse_proxy localhost:3923
     '';
     virtualHosts."dav.enei.si" = {
       extraConfig = ''

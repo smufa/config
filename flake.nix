@@ -16,6 +16,16 @@
       url = "github:lukasl-dev/pi.nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # copyparty ships its NixOS module (services.copyparty) in-tree; nixpkgs
+    # only provides the package.
+    copyparty = {
+      url = "github:9001/copyparty";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    sops-nix = {
+      url = "github:Mic92/sops-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -26,6 +36,8 @@
       home-manager,
       nix-index-database,
       pi,
+      copyparty,
+      sops-nix,
     }:
     let
       system = "x86_64-linux";
@@ -44,11 +56,14 @@
         nixpkgs.lib.nixosSystem {
           inherit system;
           specialArgs = {
-            inherit pi;
+            inherit pi copyparty;
             pkgs-unstable = unstable;
           };
           modules = [
             nix-index-database.nixosModules.default
+            # Secrets are opt-in per host (declare sops.secrets + a host key);
+            # the module is inert on hosts that declare none.
+            sops-nix.nixosModules.sops
             ./modules/common.nix
             ./nodes/${host}/configuration.nix
           ];

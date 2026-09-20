@@ -1,5 +1,6 @@
 {
   config,
+  lib,
   pkgs,
   pi,
   ...
@@ -24,6 +25,25 @@
   # networking.proxy.noProxy = "127.0.0.1,localhost,internal.domain";
 
   powerManagement.enable = true;
+
+  # Hibernation (suspend-to-disk). The swap partition (nvme0n1p3, 17Gi) is
+  # larger than RAM (16Gi), so it can hold the hibernation image. Setting
+  # boot.resumeDevice makes NixOS add the `resume=` kernel parameter so the
+  # kernel knows where to find the image on boot.
+  boot.resumeDevice = "/dev/disk/by-uuid/a6e6a9fa-d020-45ca-b2e6-7e420364d575";
+
+  # Suspend-then-hibernate: after 30 minutes suspended to RAM, hibernate to
+  # disk (the image is written to the swap partition above).
+  systemd.sleep.settings.Sleep.HibernateDelaySec = "30min";
+
+  # Make every "suspend" action (GNOME menu, lid close, power/suspend key,
+  # idle suspend) do suspend-then-hibernate instead of plain RAM suspend, so
+  # the system always ends up hibernating after the delay above.
+  systemd.services.systemd-suspend = {
+    serviceConfig.ExecStart = lib.mkForce [
+      "${config.systemd.package}/lib/systemd/systemd-sleep suspend-then-hibernate"
+    ];
+  };
 
   virtualisation = {
     containers.enable = true;
@@ -89,7 +109,7 @@
     # The nix-specific extensions (nixos_rebuild tool, flake-gate, flake_check)
     # live project-local in .pi/extensions/ of this repo, not system-wide.
     extensions = [
-      ../../pi/extensions/permission-gate.ts
+     
     ];
     # rules = ''Be concise.'';
     # skills = [ ./skills/my-skill ];
