@@ -90,7 +90,7 @@
   ];
   services.dnsmasq.enable = true;
   services.dnsmasq.settings = {
-    "server" = [ "/#/" ]; # Forward everything not matched to the default DNS
+    "server" = [ "/#/1.1.1.1" ]; # Forward everything not matched to the default DNS
     "address" = [ "/enei.si/192.168.64.69" ];
   };
 
@@ -165,6 +165,7 @@
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINDIHvsKpMOlk3ZnAK+9ehLZjfxkiJFCCTN0wupcGh1g"
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILX6hvpNTtCU+Ie0UB3ZjKOinIqgsyTPoxFMB3Wbq+eR"
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGWm9eZNZxBWCncMxJiLYRsjFo4vZAQu0HYZDOWIILMo"
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEzwOMX+4V9RWto4kBmzRsAT4N5j4PnOlar08rfGo85M" # laptop
     ];
   };
 
@@ -344,17 +345,17 @@
 
   programs.nix-ld.enable = true;
 
-  services.ollama = {
-    enable = true;
-    package = pkgs-unstable.ollama-cuda;
-    environmentVariables = {
-      OLLAMA_CONTEXT_LENGTH = "64000";
-    };
-    loadModels = [
-      "olmo-3:7b-think"
-      "deepseek-coder:6.7b"
-    ];
-  };
+  #services.ollama = {
+  #  enable = true;
+  #  package = pkgs-unstable.ollama-cuda;
+  #  environmentVariables = {
+  #    OLLAMA_CONTEXT_LENGTH = "64000";
+  #  };
+  #  loadModels = [
+  #    "olmo-3:7b-think"
+  #    "deepseek-coder:6.7b"
+  #  ];
+  #};
 
   # sops.secrets = {
   #   "authelia/jwt_secret" = { owner = "authelia-main"; };
