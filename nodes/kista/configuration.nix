@@ -286,7 +286,39 @@
       dockerCompat = true;
       defaultNetwork.settings.dns_enabled = true; # Required for containers under podman-compose to be able to talk to each other.
     };
+
+    # AliasVault — password manager with built-in email aliasing. All-in-one
+    # image (postgres + api + client + admin + nginx + smtp). Caddy terminates
+    # TLS at https://aliasvault.enei.si and proxies to the container's HTTP port.
+    oci-containers.containers.aliasvault = {
+      image = "ghcr.io/aliasvault/aliasvault:latest";
+      pull = "newer"; # tracks the latest tag; refreshes on rebuild / restart
+
+      volumes = [
+        "/data/aliasvault/database:/database"
+        "/data/aliasvault/logs:/logs"
+        "/data/aliasvault/secrets:/secrets"
+        "/data/aliasvault/certificates:/certificates"
+      ];
+
+      # Web/API on loopback only (Caddy proxies); SMTP published for inbound mail.
+      ports = [
+        "127.0.0.1:8080:80"
+        "25:25"
+        "587:587"
+      ];
+
+      environment = {
+        FORCE_HTTPS_REDIRECT = "false";
+        PUBLIC_REGISTRATION_ENABLED = "true"; # flip to "false" after creating accounts
+        PRIVATE_EMAIL_DOMAINS = "aliasvault.enei.si";
+        SMTP_ADVERTISED_HOSTNAME = "aliasvault.enei.si";
+      };
+    };
   };
+
+  # /data is an automounted btrfs volume; make the container wait for it.
+  systemd.services.podman-aliasvault.unitConfig.RequiresMountsFor = "/data/aliasvault";
 
   # Allow unfree packages
   nixpkgs.config.allowUnfree = true;
@@ -326,8 +358,10 @@
 
   # Open ports in the firewall.
   networking.firewall.allowedTCPPorts = [
+    25
     80
     443
+    587
     1666
     23568
   ];
@@ -484,6 +518,10 @@
     # copyparty (see services.copyparty above)
     virtualHosts."datoteke.enei.si".extraConfig = ''
       reverse_proxy localhost:3923
+    '';
+    # AliasVault (see virtualisation.oci-containers.containers.aliasvault above)
+    virtualHosts."aliasvault.enei.si".extraConfig = ''
+      reverse_proxy 127.0.0.1:8080
     '';
     # virtualHosts."dav.enei.si" = {
     #   extraConfig = ''

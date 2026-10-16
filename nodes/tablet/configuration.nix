@@ -14,8 +14,8 @@
     ../../modules/gui.nix
   ];
 
-  #boot.extraModulePackages = [ (config.boot.kernelPackages.callPackage ./rtl88x2eu.nix {}) ];
-  #boot.kernelModules = [ "8812eu" ];
+  boot.extraModulePackages = [ (config.boot.kernelPackages.callPackage ./rtl88x2eu.nix { }) ];
+  boot.kernelModules = [ "8812eu" ];
 
   networking.hostName = "tablet"; # Define your hostname.
   # networking.wireless.enable = true;  # Enables wireless support via wpa_supplicant.
@@ -47,6 +47,20 @@
 
   virtualisation = {
     containers.enable = true;
+    # Android in an LXC container. Requires a Wayland session (GNOME/GDM
+    # default). The nftables package is REQUIRED: the 6.18 kernel ships no
+    # legacy ip_tables module, yet pkgs.iptables still provides an
+    # iptables-legacy shim that the default (iptables) Waydroid net script
+    # prefers and then dies on ("Table does not exist"). Do not rely on the
+    # module's auto-selection - it only picks the nft package when
+    # networking.nftables.enable is true, which this host does not set.
+    # Also brings up waydroid-container, the binder kernel-config assertion
+    # and `psi=1`. Android images are fetched imperatively with
+    # `sudo waydroid init` (see agents.md).
+    waydroid = {
+      enable = true;
+      package = pkgs.waydroid-nftables;
+    };
     podman = {
       enable = true;
       dockerCompat = true;
@@ -79,6 +93,9 @@
   # Install firefox.
   programs.firefox.enable = true;
 
+  # Clipboard sharing between the host and the Waydroid container.
+  environment.systemPackages = [ pkgs.wl-clipboard ];
+
   # Allow unfree packages
   nixpkgs.config.allowUnfree = true;
 
@@ -109,7 +126,7 @@
     # The nix-specific extensions (nixos_rebuild tool, flake-gate, flake_check)
     # live project-local in .pi/extensions/ of this repo, not system-wide.
     extensions = [
-     
+
     ];
     # rules = ''Be concise.'';
     # skills = [ ./skills/my-skill ];

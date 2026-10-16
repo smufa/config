@@ -39,7 +39,7 @@ modules/
 nodes/<host>/
   configuration.nix        # per-host config
   hardware-configuration.nix  # nixos-generate-config output (hardware)
-  rtl88x2eu.nix            # (tablet) out-of-tree wifi driver pkg (currently unused)
+  rtl88x2eu.nix            # (tablet) out-of-tree wifi driver pkg (8812eu, imported)
 home/enei/
   default.nix              # username/home/stateVersion + imports programs.nix, dotfiles.nix
   gui.nix                  # desktop variant (imports packages, dconf, mosaicwm, vscodium)
@@ -63,7 +63,15 @@ agents.md                  # this file
 - Runs pi coding-agent **system-wide** via `programs.pi.coding-agent` +
   `pi.nixosModules.default`; the `permission-gate` extension is wired here.
 - podman, printing, firefox, keyd, `aarch64-linux` binfmt, USB serial udev rules.
-- Out-of-tree `rtl88x2eu` wifi driver is available but commented out.
+- **Waydroid** (`virtualisation.waydroid`, `package = pkgs.waydroid-nftables`,
+  `pkgs.wl-clipboard` for clipboard sharing). Requires a Wayland session.
+  `waydroid-nftables` is mandatory: the 6.18 kernel has no legacy `ip_tables`
+  module, but `pkgs.iptables` still ships `iptables-legacy`, which the default
+  iptables-based net script prefers and fails on. Android images are *not*
+  declarative — after the first switch run `sudo waydroid init` (add
+  `-s GAPPS -f` for Play Store), then `sudo systemctl restart
+  waydroid-container` and `waydroid session start`.
+- Out-of-tree `rtl88x2eu` wifi driver is built and loaded as `8812eu`.
 
 ### `kista` — NVIDIA desktop / "home server" (desktop)
 - GNOME desktop; **GeForce GTX 1070 (Pascal, compute 6.1)**.
@@ -74,7 +82,14 @@ agents.md                  # this file
   on `wlp7s0`; `dnsmasq` for `.enei.si` LAN resolution.
 - WireGuard mesh hub: `mesh` (10.2.2.1) + `wgautomesh`.
 - Services: sunshine (CUDA), ollama (`pkgs-unstable.ollama-cuda`), caddy
-  (webdav + reverse proxy), openssh, podman, nix-ld.
+  (reverse proxy), openssh, podman, nix-ld.
+- **AliasVault** (`virtualisation.oci-containers.containers.aliasvault`): the
+  all-in-one podman container served at https://aliasvault.enei.si, with Caddy
+  terminating TLS and proxying to `127.0.0.1:8080`. Data lives on
+  `/data/aliasvault` (bind mounts for `database/logs/secrets/certificates`);
+  ports 25/587 are published for private-domain email aliases
+  (`aliasvault.enei.si`, MX → same name). The admin password is set after first
+  start with `podman exec -it aliasvault aliasvault reset-admin-password -y`.
 - Uses the `cache.nixos-cuda.org` substituter.
 
 ### `l14` — AMD laptop (desktop)
