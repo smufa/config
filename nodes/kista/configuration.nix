@@ -320,6 +320,13 @@
   # /data is an automounted btrfs volume; make the container wait for it.
   systemd.services.podman-aliasvault.unitConfig.RequiresMountsFor = "/data/aliasvault";
 
+  # Podman (unlike docker compose) does not create bind-mount source dirs, so
+  # create them before the container starts.
+  systemd.services.podman-aliasvault.preStart = ''
+    mkdir -p /data/aliasvault/database /data/aliasvault/logs \
+      /data/aliasvault/secrets /data/aliasvault/certificates
+  '';
+
   # Allow unfree packages
   nixpkgs.config.allowUnfree = true;
   nixpkgs.config.cudaCapabilities = [ "6.1" ];
