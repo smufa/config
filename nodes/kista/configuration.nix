@@ -284,7 +284,11 @@
     podman = {
       enable = true;
       dockerCompat = true;
-      defaultNetwork.settings.dns_enabled = true; # Required for containers under podman-compose to be able to talk to each other.
+      # dnsmasq (host resolver) already binds :53 on all interfaces, which
+      # collides with podman's per-network aardvark-dns on 10.88.0.1:53.
+      # No container here needs podman DNS, so disable it; AliasVault gets an
+      # upstream resolver explicitly via --dns below.
+      defaultNetwork.settings.dns_enabled = false;
     };
 
     # AliasVault — password manager with built-in email aliasing. All-in-one
@@ -293,6 +297,9 @@
     oci-containers.containers.aliasvault = {
       image = "ghcr.io/aliasvault/aliasvault:latest";
       pull = "newer"; # tracks the latest tag; refreshes on rebuild / restart
+
+      # Podman network DNS is disabled (dnsmasq owns :53); supply DNS directly.
+      extraOptions = [ "--dns=1.1.1.1" ];
 
       volumes = [
         "/data/aliasvault/database:/database"
