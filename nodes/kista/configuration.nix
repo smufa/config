@@ -317,7 +317,7 @@
 
       environment = {
         FORCE_HTTPS_REDIRECT = "false";
-        PUBLIC_REGISTRATION_ENABLED = "true"; # flip to "false" after creating accounts
+        PUBLIC_REGISTRATION_ENABLED = "false"; # new users need an admin invite link
         PRIVATE_EMAIL_DOMAINS = "aliasvault.enei.si";
         SMTP_ADVERTISED_HOSTNAME = "aliasvault.enei.si";
       };
