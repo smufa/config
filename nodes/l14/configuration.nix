@@ -12,7 +12,7 @@
   imports = [
     # Include the results of the hardware scan.
     ./hardware-configuration.nix
-    ../../modules/gui.nix
+    ../../modules/desktop.nix
   ];
 
   networking.hostName = "l14"; # Define your hostname.

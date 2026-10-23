@@ -14,14 +14,16 @@ let
 in
 stdenv.mkDerivation rec {
   pname = "rtl88x2eu";
-  version = "20230815";
+  version = "unstable-2026-10-02";
   name = "${pname}-${kernel.version}";
 
   src = fetchFromGitHub {
     owner = "libc0607";
     repo = "rtl88x2eu-20230815";
-    rev = "main";
-    hash = "sha256-DlUEW5EqpLCgPC+KghY6ivNtFyLDMbEeEcVPvuEeACo="; # keep your working hash
+    # The repo has no `main` branch; GitHub redirects `main` to the default
+    # branch, so pin an explicit commit to keep the tarball hash stable.
+    rev = "12977e4013ecafbae993b3b08d46bff87d6d7c67";
+    hash = "sha256-022gZQ09AqzywaxunNwkDOYfZq/a/lK6yZR5XxX2SL8=";
   };
 
   hardeningDisable = [

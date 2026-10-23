@@ -11,11 +11,12 @@
     # Include the results of the hardware scan.
     ./hardware-configuration.nix
     pi.nixosModules.default
-    ../../modules/gui.nix
+    ../../modules/desktop.nix
+    # Out-of-tree 8812eu WiFi driver; opt-in, disabled by default.
+    ../../modules/rtl88x2eu.nix
   ];
 
-  boot.extraModulePackages = [ (config.boot.kernelPackages.callPackage ./rtl88x2eu.nix { }) ];
-  boot.kernelModules = [ "8812eu" ];
+  # modules.rtl88x2eu.enable = true;
 
   networking.hostName = "tablet"; # Define your hostname.
   # networking.wireless.enable = true;  # Enables wireless support via wpa_supplicant.
@@ -96,9 +97,6 @@
   # Clipboard sharing between the host and the Waydroid container.
   environment.systemPackages = [ pkgs.wl-clipboard ];
 
-  # Allow unfree packages
-  nixpkgs.config.allowUnfree = true;
-
   programs.nix-ld.enable = true;
 
   boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
@@ -117,17 +115,44 @@
     };
   };
 
+  # Secrets (sops-nix). Decrypted at activation with the user's age key; the
+  # llmkeys are exposed to pi as provider API keys below.
+  sops = {
+    defaultSopsFile = ../../secrets/secrets.yaml;
+    age.keyFile = "/home/enei/.config/sops/age/keys.txt";
+    secrets."llmkeys/opencode" = {
+      owner = "enei";
+      mode = "0400";
+    };
+    secrets."llmkeys/deepseek" = {
+      owner = "enei";
+      mode = "0400";
+    };
+  };
+
   programs.pi.coding-agent = {
     enable = true;
     # No jail: pi administers this machine, so it runs with the user's own
     # permissions and uses the host nix directly (daemon, store, /etc/nix).
-    # System-wide extension (safety net for every project):
-    #   permission-gate — confirms destructive shell commands.
-    # The nix-specific extensions (nixos_rebuild tool, flake-gate, flake_check)
-    # live project-local in .pi/extensions/ of this repo, not system-wide.
+    # System-wide extensions, both loaded via `--extension <entry file>`.
+    #   billion-context-pi   — ACP context compression
+    #   pi-deepseek-search   — web_search / web_fetch tools
+    # pi labels each one after the entry's parent directory, hence the
+    # share/pi-extensions/<name>/ layout (a bare store path would render as
+    # a hash-prefixed name). The repo's nix tooling (nix_check / nix_rebuild)
+    # stays project-local in .pi/extensions/ of the config repo.
     extensions = [
-
+      "${
+        pkgs.callPackage ../../packages/billion-context-pi.nix { }
+      }/share/pi-extensions/billion-context-pi/index.js"
+      "${
+        pkgs.callPackage ../../packages/pi-deepseek-search.nix { }
+      }/share/pi-extensions/pi-deepseek-search/index.ts"
     ];
+    environment = {
+      OPENCODE_API_KEY.file = config.sops.secrets."llmkeys/opencode".path;
+      DEEPSEEK_API_KEY.file = config.sops.secrets."llmkeys/deepseek".path;
+    };
     # rules = ''Be concise.'';
     # skills = [ ./skills/my-skill ];
     # models = ./models.json;

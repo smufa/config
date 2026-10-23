@@ -26,6 +26,12 @@
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # nca — the Growing-NCA playground (a static site) ships its own NixOS
+    # module (services.nca-playground) and builds the frontend from npm deps.
+    nca = {
+      url = "github:smufa/nca";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -38,6 +44,7 @@
       pi,
       copyparty,
       sops-nix,
+      nca,
     }:
     let
       system = "x86_64-linux";
@@ -56,7 +63,7 @@
         nixpkgs.lib.nixosSystem {
           inherit system;
           specialArgs = {
-            inherit pi copyparty;
+            inherit pi copyparty nca;
             pkgs-unstable = unstable;
           };
           modules = [
@@ -86,15 +93,23 @@
       formatter.${system} = nixpkgs.legacyPackages.${system}.nixfmt;
 
       nixosConfigurations = {
-        tablet = mkSystem "tablet";
         bc250 = mkSystem "bc250";
-        l14 = mkSystem "l14";
         kista = mkSystem "kista";
+        l14 = mkSystem "l14";
+        tablet = mkSystem "tablet";
       };
 
       homeConfigurations = {
         "enei-gui" = mkHome "gui";
         "enei-headless" = mkHome "headless";
+      };
+
+      # `nix flake check` never descends into homeConfigurations, so expose the
+      # activation packages as checks. Build one component at a time with
+      #   nix build .#checks.x86_64-linux.home-enei-gui
+      checks.${system} = {
+        home-enei-gui = self.homeConfigurations."enei-gui".activationPackage;
+        home-enei-headless = self.homeConfigurations."enei-headless".activationPackage;
       };
     };
 }

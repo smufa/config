@@ -9,7 +9,6 @@
     ./packages-base.nix
     ./packages.nix
     ./dconf.nix
-    ./mosaicwm.nix
   ];
 
   programs.vscodium = {
@@ -17,7 +16,16 @@
     package = pkgs.vscodium;
     profiles.default.extensions = with pkgs.vscode-extensions; [
       jnoortheen.nix-ide
+      ms-python.python
+      detachhead.basedpyright
     ];
+    profiles.default.userSettings = {
+      # Let basedpyright be the only Python language server (no Pylance/Jedi).
+      "python.languageServer" = "None";
+      "basedpyright.importStrategy" = "useBundled";
+      "basedpyright.analysis.typeCheckingMode" = "standard";
+      "basedpyright.analysis.autoImportCompletions" = true;
+    };
   };
 
   programs.gnome-shell = {

@@ -1,0 +1,4 @@
+# nix build / home-manager build artifacts
+result
+result-*
+.direnv/
