@@ -1,7 +1,8 @@
 # kista — NVIDIA desktop / home server. Entry point: host identity, users,
 # root filesystem layout and nix-level settings. The rest is split into
-# networking.nix, graphics.nix, desktop.nix, containers.nix, services.nix and
-# sops.nix; attic.nix holds commented-out reference configuration (not imported).
+# networking.nix, graphics.nix, desktop.nix, audio.nix, containers.nix,
+# services.nix and sops.nix; attic.nix holds commented-out reference
+# configuration (not imported).
 
 {
   pkgs,
@@ -17,15 +18,16 @@
     ./networking.nix
     ./graphics.nix
     ./desktop.nix
+    ./audio.nix
     ./containers.nix
     ./services.nix
     ./sops.nix
     ../../modules/desktop.nix
     # services.copyparty lives in the copyparty flake, not nixpkgs.
-    copyparty.nixosModules.default
+    # copyparty.nixosModules.default
     # services.nca-playground (the Growing-NCA playground static site) lives in
     # the nca flake; served at https://nca.enei.si (see services.nix).
-    nca.nixosModules.playground
+    # nca.nixosModules.playground
   ];
 
   fileSystems."/data" = {
@@ -62,7 +64,13 @@
   };
 
   # GTX 1070 (Pascal, compute 6.1) — keep CUDA targets in sync with the driver.
+  # nixpkgs 26.11 defaults to CUDA 13, which dropped Pascal support; stay on 12.x.
   nixpkgs.config.cudaCapabilities = [ "6.1" ];
+  nixpkgs.overlays = [
+    (_final: prev: {
+      cudaPackages = prev.cudaPackages_12_9;
+    })
+  ];
 
   nix.settings = {
     substituters = [ "https://cache.nixos-cuda.org" ];

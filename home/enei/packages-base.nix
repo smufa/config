@@ -11,5 +11,6 @@
     nil
     nixfmt
     helix
+    opencode
   ];
 }

@@ -9,10 +9,10 @@
   sops = {
     defaultSopsFile = ../../secrets/secrets.yaml;
     age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
-    secrets."copyparty/enei" = {
-      owner = "copyparty";
-      mode = "0400";
-      restartUnits = [ "copyparty.service" ];
-    };
+    # secrets."copyparty/enei" = {
+    #   owner = "copyparty";
+    #   mode = "0400";
+    #   restartUnits = [ "copyparty.service" ];
+    # };
   };
 }

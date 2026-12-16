@@ -26,54 +26,54 @@
   # copyparty — web file server, reverse-proxied by Caddy at
   # https://datoteke.enei.si. Module docs / all options:
   # https://github.com/9001/copyparty/blob/hovudstraum/contrib/nixos/modules/copyparty.nix
-  services.copyparty = {
-    enable = true;
+  # services.copyparty = {
+  #   enable = true;
 
-    # Only listen on localhost; Caddy terminates TLS and forwards to here.
-    settings = {
-      i = "127.0.0.1";
-      p = 3923; # copyparty's default port
-      no-reload = true;
-      # Trust the reverse proxy for client IPs / URLs.
-      rproxy = 1;
-      xff-hdr = "X-Forwarded-For";
-      no-robots = true;
-      # name = "datoteke.enei.si"; # shown in the web UI / page title
-    };
+  #   # Only listen on localhost; Caddy terminates TLS and forwards to here.
+  #   settings = {
+  #     i = "127.0.0.1";
+  #     p = 3923; # copyparty's default port
+  #     no-reload = true;
+  #     # Trust the reverse proxy for client IPs / URLs.
+  #     rproxy = 1;
+  #     xff-hdr = "X-Forwarded-For";
+  #     no-robots = true;
+  #     # name = "datoteke.enei.si"; # shown in the web UI / page title
+  #   };
 
-    # Password comes from sops (see sops.nix).
-    accounts = {
-      enei.passwordFile = config.sops.secrets."copyparty/enei".path;
-    };
+  #   # Password comes from sops (see sops.nix).
+  #   accounts = {
+  #     enei.passwordFile = config.sops.secrets."copyparty/enei".path;
+  #   };
 
-    # What gets shared. The attribute name is the URL path, `path` the disk
-    # path (created automatically if missing).
-    volumes = {
-      "/" = {
-        path = "/data/datoteke";
-        access = {
-          r = "*"; # anyone may browse/download
-          rwmd = [ "enei" ]; # enei may upload / move / delete
-        };
-        flags = {
-          e2d = true; # upload database (resumable uploads)
-          scan = 60; # rescan the folder every 60s
-          # nohash = "\\.iso$"; # skip hashing for large ISOs
-        };
-      };
-    };
-  };
+  #   # What gets shared. The attribute name is the URL path, `path` the disk
+  #   # path (created automatically if missing).
+  #   volumes = {
+  #     "/" = {
+  #       path = "/data/datoteke";
+  #       access = {
+  #         r = "*"; # anyone may browse/download
+  #         rwmd = [ "enei" ]; # enei may upload / move / delete
+  #       };
+  #       flags = {
+  #         e2d = true; # upload database (resumable uploads)
+  #         scan = 60; # rescan the folder every 60s
+  #         # nohash = "\\.iso$"; # skip hashing for large ISOs
+  #       };
+  #     };
+  #   };
+  # };
 
   # nca — the Growing-NCA playground: a static site (frontend + baked-in ONNX
   # models) built by the nca flake and served by its hardened systemd unit.
   # Module/options: https://github.com/smufa/nca/blob/main/docs/DEPLOY.md
   # Binds loopback only; Caddy terminates TLS at https://nca.enei.si below.
   # Port 8090 (8080 is taken by AliasVault).
-  services.nca-playground = {
-    enable = true;
-    host = "127.0.0.1";
-    port = 8090;
-  };
+  # services.nca-playground = {
+  #   enable = true;
+  #   host = "127.0.0.1";
+  #   port = 8090;
+  # };
 
   services.caddy = {
     enable = true;
