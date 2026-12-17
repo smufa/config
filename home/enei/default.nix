@@ -6,6 +6,7 @@
 
 {
   imports = [
+    ./opencode.nix
     ./programs.nix
     ./dotfiles.nix
   ];

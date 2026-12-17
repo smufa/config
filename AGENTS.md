@@ -18,6 +18,7 @@ pull-based GitOps deployment.
 | `sops-nix` | `Mic92/sops-nix` | Secrets module (follows `nixpkgs`) |
 | `nca` | `smufa/nca` | Growing-NCA playground (static site) + `services.nca-playground` module (follows `nixpkgs`) |
 | `comin` | `nlewo/comin` | Pull-based GitOps deployment service (follows `nixpkgs`) |
+| `llm-agents` | `numtide/llm-agents.nix` | Provides `opencode-browse` (own nixpkgs pin to hit Numtide's cache) |
 
 **Outputs:**
 
@@ -72,6 +73,7 @@ home/enei/
   default.nix              # username/home/stateVersion + imports programs.nix, dotfiles.nix
   gui.nix                  # desktop variant (imports packages, dconf, vscodium, gnome-shell)
   headless.nix             # shell-only variant (imports packages-base)
+  opencode.nix             # opencode-browse package + MCP server config (opencode.jsonc)
   programs.nix             # git, fish, ssh configs
   packages-base.nix        # packages on every host (git, distrobox, nil, nixfmt, helix, opencode)
   packages.nix             # desktop-only packages (gnome-terminal, gnome-tweaks)

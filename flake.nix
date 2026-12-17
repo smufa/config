@@ -1,6 +1,13 @@
 {
   description = "My flake";
 
+  nixConfig = {
+    extra-substituters = [ "https://cache.numtide.com" ];
+    extra-trusted-public-keys = [
+      "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
+    ];
+  };
+
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -32,6 +39,9 @@
       url = "github:nlewo/comin";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Keep llm-agents' own nixpkgs pin so the opencode-browse package hits the
+    # Numtide binary cache instead of rebuilding from a mismatched stable pkgs.
+    llm-agents.url = "github:numtide/llm-agents.nix";
   };
 
   outputs =
@@ -45,6 +55,7 @@
       sops-nix,
       nca,
       comin,
+      llm-agents,
     }:
     let
       system = "x86_64-linux";
@@ -79,6 +90,7 @@
           inherit system;
           specialArgs = {
             inherit copyparty nca homeVariant;
+            opencode-browse = llm-agents.packages.${system}.opencode-browse;
             pkgs-unstable = unstable;
           };
           modules = [

@@ -1,4 +1,9 @@
-{ homeVariant, pkgs-unstable, ... }:
+{
+  homeVariant,
+  opencode-browse,
+  pkgs-unstable,
+  ...
+}:
 
 {
   # Home Manager is integrated into each NixOS generation, so comin deploys the
@@ -7,7 +12,7 @@
     useGlobalPkgs = true;
     useUserPackages = true;
     extraSpecialArgs = {
-      inherit pkgs-unstable;
+      inherit opencode-browse pkgs-unstable;
     };
     users.enei = {
       imports = [
