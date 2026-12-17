@@ -12,10 +12,6 @@
       url = "github:nix-community/nix-index-database";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    pi = {
-      url = "github:lukasl-dev/pi.nix";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     # copyparty ships its NixOS module (services.copyparty) in-tree; nixpkgs
     # only provides the package.
     copyparty = {
@@ -32,6 +28,10 @@
       url = "github:smufa/nca";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    comin = {
+      url = "github:nlewo/comin";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -41,10 +41,10 @@
       nixpkgs-unstable,
       home-manager,
       nix-index-database,
-      pi,
       copyparty,
       sops-nix,
       nca,
+      comin,
     }:
     let
       system = "x86_64-linux";
@@ -63,12 +63,22 @@
         ];
       };
 
+      # Host registry: host name -> home-manager variant.
+      # All hosts are standard NixOS configurations; home-manager is applied
+      # as part of the system generation.
+      hosts = {
+        bc250 = "headless";
+        kista = "gui";
+        l14 = "gui";
+        tablet = "gui";
+      };
+
       mkSystem =
-        host:
+        host: homeVariant:
         nixpkgs.lib.nixosSystem {
           inherit system;
           specialArgs = {
-            inherit pi copyparty nca;
+            inherit copyparty nca homeVariant;
             pkgs-unstable = unstable;
           };
           modules = [
@@ -76,45 +86,18 @@
             # Secrets are opt-in per host (declare sops.secrets + a host key);
             # the module is inert on hosts that declare none.
             sops-nix.nixosModules.sops
+            home-manager.nixosModules.home-manager
+            comin.nixosModules.default
             ./modules/common.nix
+            ./modules/home-manager.nix
+            ./modules/comin.nix
             ./nodes/${host}/configuration.nix
-          ];
-        };
-
-      mkHome =
-        variant:
-        home-manager.lib.homeManagerConfiguration {
-          pkgs = import nixpkgs { inherit system; };
-          extraSpecialArgs = {
-            pkgs-unstable = unstable;
-          };
-          modules = [
-            ./home/enei/default.nix
-            ./home/enei/${variant}.nix
           ];
         };
     in
     {
       formatter.${system} = nixpkgs.legacyPackages.${system}.nixfmt;
 
-      nixosConfigurations = {
-        bc250 = mkSystem "bc250";
-        kista = mkSystem "kista";
-        l14 = mkSystem "l14";
-        tablet = mkSystem "tablet";
-      };
-
-      homeConfigurations = {
-        "enei-gui" = mkHome "gui";
-        "enei-headless" = mkHome "headless";
-      };
-
-      # `nix flake check` never descends into homeConfigurations, so expose the
-      # activation packages as checks. Build one component at a time with
-      #   nix build .#checks.x86_64-linux.home-enei-gui
-      checks.${system} = {
-        home-enei-gui = self.homeConfigurations."enei-gui".activationPackage;
-        home-enei-headless = self.homeConfigurations."enei-headless".activationPackage;
-      };
+      nixosConfigurations = nixpkgs.lib.mapAttrs mkSystem hosts;
     };
 }

@@ -49,18 +49,14 @@
       "nix-command"
       "flakes"
     ];
-    # Allow pi (running as user enei) to use the host nix-daemon.
     trusted-users = [
       "root"
       "@wheel"
-      "enei"
     ];
     extra-substituters = [
-      "https://pi.cachix.org"
       "https://nix-community.cachix.org"
     ];
     extra-trusted-public-keys = [
-      "pi.cachix.org-1:lGeoGJaZ5ZDabuRzkcD5EBTNnDM4HJ1vqeOxlWk1Flk="
       "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
     ];
   };
@@ -79,8 +75,9 @@
     shell = pkgs.fish;
   };
 
-  # home-manager CLI, needed to apply the standalone home config
-  # (home-manager switch --flake .#enei-gui / .#enei-headless).
+  # Home Manager is integrated through home-manager.nixosModules.home-manager
+  # in flake.nix, so the user configuration is activated together with the
+  # system generation. Keep the CLI available for manual inspection/rollback.
   environment.systemPackages = [
     pkgs.home-manager
   ];

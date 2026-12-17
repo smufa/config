@@ -2,7 +2,6 @@
   config,
   lib,
   pkgs,
-  pi,
   ...
 }:
 
@@ -10,7 +9,6 @@
   imports = [
     # Include the results of the hardware scan.
     ./hardware-configuration.nix
-    pi.nixosModules.default
     ../../modules/desktop.nix
     # Out-of-tree 8812eu WiFi driver; opt-in, disabled by default.
     ../../modules/rtl88x2eu.nix
@@ -113,52 +111,6 @@
         };
       };
     };
-  };
-
-  # Secrets (sops-nix). Decrypted at activation with the user's age key; the
-  # llmkeys are exposed to pi as provider API keys below.
-  sops = {
-    defaultSopsFile = ../../secrets/secrets.yaml;
-    age.keyFile = "/home/enei/.config/sops/age/keys.txt";
-    secrets."llmkeys/opencode" = {
-      owner = "enei";
-      mode = "0400";
-    };
-    secrets."llmkeys/deepseek" = {
-      owner = "enei";
-      mode = "0400";
-    };
-  };
-
-  programs.pi.coding-agent = {
-    enable = true;
-    # No jail: pi administers this machine, so it runs with the user's own
-    # permissions and uses the host nix directly (daemon, store, /etc/nix).
-    # System-wide extensions, both loaded via `--extension <entry file>`.
-    #   billion-context-pi   — ACP context compression
-    #   pi-deepseek-search   — web_search / web_fetch tools
-    # pi labels each one after the entry's parent directory, hence the
-    # share/pi-extensions/<name>/ layout (a bare store path would render as
-    # a hash-prefixed name). The repo's nix tooling (nix_check / nix_rebuild)
-    # stays project-local in .pi/extensions/ of the config repo.
-    extensions = [
-      "${
-        pkgs.callPackage ../../packages/billion-context-pi.nix { }
-      }/share/pi-extensions/billion-context-pi/index.js"
-      "${
-        pkgs.callPackage ../../packages/pi-deepseek-search.nix { }
-      }/share/pi-extensions/pi-deepseek-search/index.ts"
-    ];
-    environment = {
-      OPENCODE_API_KEY.file = config.sops.secrets."llmkeys/opencode".path;
-      DEEPSEEK_API_KEY.file = config.sops.secrets."llmkeys/deepseek".path;
-    };
-    # rules = ''Be concise.'';
-    # skills = [ ./skills/my-skill ];
-    # models = ./models.json;
-    # settings.model = "gpt-5";
-    # environment.PI_CODING_AGENT_DIR.value = "${config.home.homeDirectory}/.pi/agent";
-    # environment.OPENAI_API_KEY.file = config.sops.secrets.openai-api-key.path;
   };
 
   # Some programs need SUID wrappers, can be configured further or are
