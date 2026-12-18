@@ -184,7 +184,9 @@ hosts `l14` and `tablet` do not currently have sops-nix credentials configured;
 configure those (or use a public repo) before enabling private-repo auth there.
 
 Comin only evaluates/activates system configurations; home-manager is covered
-because it is part of the NixOS generation.
+because it is part of the NixOS generation. Remote fetches time out after 20s
+and a NetworkManager dispatcher hook calls `comin fetch` on `up` /
+`connectivity-change` / DHCP changes so reconnects recover quickly.
 
 ## Secrets (sops-nix)
 
