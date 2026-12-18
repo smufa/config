@@ -39,6 +39,10 @@
       url = "github:nlewo/comin";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    disko = {
+      url = "github:nix-community/disko";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     # Keep llm-agents' own nixpkgs pin so the opencode-browse package hits the
     # Numtide binary cache instead of rebuilding from a mismatched stable pkgs.
     llm-agents.url = "github:numtide/llm-agents.nix";
@@ -55,6 +59,7 @@
       sops-nix,
       nca,
       comin,
+      disko,
       llm-agents,
     }:
     let
@@ -82,6 +87,7 @@
         kista = "gui";
         l14 = "gui";
         tablet = "gui";
+        vps = "headless";
       };
 
       mkSystem =
@@ -105,7 +111,8 @@
             ./modules/home-manager.nix
             ./modules/comin.nix
             ./nodes/${host}/configuration.nix
-          ];
+          ]
+          ++ nixpkgs.lib.optional (host == "vps") disko.nixosModules.disko;
         };
     in
     {

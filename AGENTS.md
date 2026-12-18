@@ -1,6 +1,6 @@
 # AGENTS.md — Project Overview
 
-This repository is a **NixOS flake** that manages four machines, with
+This repository is a **NixOS flake** that manages five machines, with
 home-manager integrated into each NixOS generation and **comin** configured for
 pull-based GitOps deployment.
 
@@ -18,12 +18,13 @@ pull-based GitOps deployment.
 | `sops-nix` | `Mic92/sops-nix` | Secrets module (follows `nixpkgs`) |
 | `nca` | `smufa/nca` | Growing-NCA playground (static site) + `services.nca-playground` module (follows `nixpkgs`) |
 | `comin` | `nlewo/comin` | Pull-based GitOps deployment service (follows `nixpkgs`) |
+| `disko` | `nix-community/disko` | Declarative disk layout for the `vps` host (follows `nixpkgs`) |
 | `llm-agents` | `numtide/llm-agents.nix` | Provides `opencode-browse` (own nixpkgs pin to hit Numtide's cache) |
 
 **Outputs:**
 
 - `formatter` — `nixfmt`.
-- `nixosConfigurations` — `bc250`, `kista`, `l14`, `tablet`.
+- `nixosConfigurations` — `bc250`, `kista`, `l14`, `tablet`, `vps`.
 - There are **no standalone `homeConfigurations`**: home-manager is applied as
   part of each NixOS system generation.
 
@@ -41,6 +42,7 @@ hosts = {
   kista = "gui";
   l14 = "gui";
   tablet = "gui";
+  vps = "headless";
 };
 ```
 
@@ -70,6 +72,7 @@ nodes/<host>/
   containers.nix           # (kista) podman + the AliasVault container
   services.nix             # (kista) sunshine, openssh, caddy
   sops.nix                 # (kista) sops secrets
+  disko.nix                # (vps) disko disk layout (GPT, EF02 BIOS boot, ext4 root)
 home/enei/
   default.nix              # username/home/stateVersion + imports programs.nix, dotfiles.nix
   gui.nix                  # desktop variant (imports packages, dconf, vscodium, gnome-shell)
@@ -140,7 +143,27 @@ AGENTS.md                  # this file
 - No GUI (does **not** import `modules/desktop.nix`).
 - WireGuard mesh node (10.2.2.3) + `wgautomesh`.
 - openssh enabled; firewall disabled.
-- The only host using the `headless` home-manager variant.
+- Uses the `headless` home-manager variant.
+
+### `vps` — Hetzner Cloud CX23 (x86_64 headless)
+- Intended for Headscale/Caddy etc.; hostname `vps` matches `nixosConfigurations.vps`.
+- **Legacy BIOS / GRUB**: Hetzner's CX (Intel) instances boot SeaBIOS, not UEFI.
+  `nodes/vps/disko.nix` puts a 1 MiB `EF02` BIOS boot partition on GPT and an ext4
+  root on `/dev/sda`; disko derives `boot.loader.grub.devices` from the `EF02`
+  partition. Do not also set `boot.loader.grub.device`.
+- `modules/common.nix` sets systemd-boot as a `mkDefault`; `vps` disables it and
+  `canTouchEfiVariables`.
+- Uses `modulesPath + "/profiles/qemu-guest.nix"` for virtio drivers; openssh with
+  key-only root/enei login; uses the `headless` home-manager variant.
+- Bootstrap with nixos-anywhere from a machine with the repo checked out (the
+  VPS needs to be in rescue mode):
+  ```sh
+  nix run github:nix-community/nixos-anywhere -- \
+    --flake .#vps \
+    --target-host root@<ipv4>
+  ```
+  `nodes/vps/` must be git-tracked for flake evaluation (or staged/committed when
+  running the bootstrap). Once installed, comin takes over as on every host.
 
 ## home-manager
 
@@ -153,7 +176,7 @@ Home-manager is integrated through `home-manager.nixosModules.home-manager`
   with `python.languageServer = "None"`), gnome-shell extensions (appindicator,
   launch-new-instance, gsconnect). Used by `kista`, `l14`, `tablet`.
 - **`headless` variant** (`home/enei/headless.nix`) — shell tools only. Used by
-  `bc250`.
+  `bc250` and `vps`.
 
 Apply/update with the system:
 
@@ -205,7 +228,7 @@ and a NetworkManager dispatcher hook calls `comin fetch` on `up` /
 - **Validation**:
   - `nix flake check` evaluates every `nixosConfigurations` host and the formatter.
   - Targeted evaluation:
-    `nix eval .#nixosConfigurations.<host>.toplevel.drvPath`.
+    `nix eval .#nixosConfigurations.<host>.config.system.build.toplevel.drvPath`.
   - Building a full system (especially `kista`'s NVIDIA/CUDA closure) is heavy;
     build a home-manager activation package when testing HM changes:
     `nix build --no-link .#nixosConfigurations.<host>.config.home-manager.users.enei.home.activationPackage`.
@@ -226,7 +249,7 @@ nix fmt -- --check <changed .nix files>
 nix flake check
 
 # targeted eval (all hosts):
-nix eval .#nixosConfigurations.kista.toplevel.drvPath
+nix eval .#nixosConfigurations.kista.config.system.build.toplevel.drvPath
 
 # home-manager activation package for one host:
 nix build --no-link .#nixosConfigurations.bc250.config.home-manager.users.enei.home.activationPackage

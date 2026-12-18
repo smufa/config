@@ -7,9 +7,9 @@
 {
   # Minimal configuration shared by every host (desktop and headless).
 
-  # Bootloader.
-  boot.loader.systemd-boot.enable = true;
-  boot.loader.efi.canTouchEfiVariables = true;
+  # Bootloader (hosts override this when they boot via legacy BIOS).
+  boot.loader.systemd-boot.enable = lib.mkDefault true;
+  boot.loader.efi.canTouchEfiVariables = lib.mkDefault true;
 
   # Enable networking by default; hosts with custom networking (e.g. kista)
   # override this to false.
@@ -84,5 +84,5 @@
     pkgs.home-manager
   ];
 
-  system.stateVersion = "25.11";
+  system.stateVersion = lib.mkDefault "25.11";
 }
