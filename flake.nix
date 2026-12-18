@@ -90,6 +90,7 @@
           inherit system;
           specialArgs = {
             inherit copyparty nca homeVariant;
+            hostName = host;
             opencode-browse = llm-agents.packages.${system}.opencode-browse;
             pkgs-unstable = unstable;
           };

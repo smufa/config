@@ -66,6 +66,7 @@ nodes/<host>/
   graphics.nix             # (kista) NVIDIA driver + CUDA-relevant hardware bits
   desktop.nix              # (kista) autologin, GNOME excludes, uinput/udev
   audio.nix                # (kista) PipeWire/ALSA 5.1 surround config
+  bluetooth.nix            # (kista) Bluetooth adapter enabled as A2DP receiver
   containers.nix           # (kista) podman + the AliasVault container
   services.nix             # (kista) sunshine, openssh, caddy
   sops.nix                 # (kista) sops secrets
@@ -73,6 +74,7 @@ home/enei/
   default.nix              # username/home/stateVersion + imports programs.nix, dotfiles.nix
   gui.nix                  # desktop variant (imports packages, dconf, vscodium, gnome-shell)
   headless.nix             # shell-only variant (imports packages-base)
+  bluetooth-receiver.nix   # (kista) user service looping bluez_input to analog 5.1
   opencode.nix             # opencode-browse package + MCP server config (opencode.jsonc)
   programs.nix             # git, fish, ssh configs
   packages-base.nix        # packages on every host (git, distrobox, nil, nixfmt, helix, opencode)

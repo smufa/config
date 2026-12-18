@@ -6,6 +6,7 @@
 
 {
   imports = [
+    ./bluetooth-receiver.nix
     ./opencode.nix
     ./programs.nix
     ./dotfiles.nix

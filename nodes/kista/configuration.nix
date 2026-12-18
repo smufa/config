@@ -19,6 +19,7 @@
     ./graphics.nix
     ./desktop.nix
     ./audio.nix
+    ./bluetooth.nix
     ./containers.nix
     ./services.nix
     ./sops.nix
