@@ -4,11 +4,11 @@
 }:
 
 let
-  # Stereo -> 5.1 upmix settings from PipeWire's 20-upmix.conf example.
+  # Stereo -> 5.1 upmix settings.
   upmix = {
     "stream.properties" = {
       "channelmix.upmix" = true;
-      "channelmix.upmix-method" = "psd";
+      "channelmix.upmix-method" = "simple";
       "channelmix.lfe-cutoff" = 150;
       "channelmix.fc-cutoff" = 12000;
       "channelmix.rear-delay" = 12.0;
