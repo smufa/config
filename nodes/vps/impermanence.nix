@@ -14,6 +14,17 @@
         group = "users";
         mode = "0700";
       }
+      # AliasVault data volume (database, logs, secrets, certificates).
+      "/var/lib/aliasvault"
+      # Podman image and container storage.
+      "/var/lib/containers"
+      # Caddy ACME account key and TLS certificates.
+      {
+        directory = "/var/lib/caddy";
+        user = "caddy";
+        group = "caddy";
+        mode = "0700";
+      }
       # comin deployment state and GC roots.
       "/var/lib/comin"
       # Stable UID/GID allocation for declaratively declared users/groups.

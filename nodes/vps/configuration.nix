@@ -23,6 +23,8 @@ in
     (modulesPath + "/profiles/qemu-guest.nix")
     ./disko.nix
     ./impermanence.nix
+    ./containers.nix
+    ./services.nix
   ];
 
   networking.hostName = "vps";
