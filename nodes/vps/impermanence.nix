@@ -7,8 +7,6 @@
     hideMounts = true;
 
     directories = [
-      # AliasVault data volume (kept under /data to match the kista config).
-      "/data/aliasvault"
       # User home (home-manager files, shell history, SSH config).
       {
         directory = "/home/enei";
@@ -24,6 +22,16 @@
       "/var/lib/NetworkManager"
       # Persistent logs.
       "/var/log"
+    ];
+
+    files = [
+      "/etc/machine-id"
+      "/etc/ssh/ssh_host_ed25519_key"
+      "/etc/ssh/ssh_host_ed25519_key.pub"
+      "/etc/ssh/ssh_host_mldsa44_ed25519_key"
+      "/etc/ssh/ssh_host_mldsa44_ed25519_key.pub"
+      "/etc/ssh/ssh_host_rsa_key"
+      "/etc/ssh/ssh_host_rsa_key.pub"
     ];
   };
 
