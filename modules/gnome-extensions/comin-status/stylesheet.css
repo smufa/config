@@ -1,0 +1,21 @@
+.comin-status-label {
+  padding-left: 4px;
+  font-weight: 600;
+}
+
+.comin-status-updating .comin-status-icon,
+.comin-status-updating .comin-status-label {
+  color: #f6d32d;
+}
+
+.comin-status-failed .comin-status-icon {
+  color: #e01b24;
+}
+
+.comin-status-suspended .comin-status-icon {
+  color: #f6d32d;
+}
+
+.comin-status-offline .comin-status-icon {
+  color: #9a9996;
+}

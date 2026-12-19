@@ -1,4 +1,5 @@
 {
+  cominPackage,
   homeVariant,
   hostName,
   opencode-browse,
@@ -13,7 +14,12 @@
     useGlobalPkgs = true;
     useUserPackages = true;
     extraSpecialArgs = {
-      inherit hostName opencode-browse pkgs-unstable;
+      inherit
+        cominPackage
+        hostName
+        opencode-browse
+        pkgs-unstable
+        ;
     };
     users.enei = {
       imports = [

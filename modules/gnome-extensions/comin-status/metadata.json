@@ -1,0 +1,8 @@
+{
+  "uuid": "comin-status@enei.si",
+  "name": "Comin Status",
+  "description": "Shows the comin deployment state in the top panel",
+  "shell-version": ["51"],
+  "url": "https://github.com/smufa/config",
+  "version": 1
+}

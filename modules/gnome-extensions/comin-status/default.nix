@@ -1,0 +1,19 @@
+{ lib, stdenvNoCC, comin }:
+
+stdenvNoCC.mkDerivation {
+  pname = "gnome-shell-extension-comin-status";
+  version = "1";
+  src = ./.;
+
+  dontBuild = true;
+
+  installPhase = ''
+    runHook preInstall
+    extensionDir="$out/share/gnome-shell/extensions/comin-status@enei.si"
+    mkdir -p "$extensionDir"
+    cp metadata.json extension.js stylesheet.css "$extensionDir/"
+    substituteInPlace "$extensionDir/extension.js" \
+      --replace-fail "@COMIN@" "${lib.getExe comin}"
+    runHook postInstall
+  '';
+}

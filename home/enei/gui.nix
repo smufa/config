@@ -1,8 +1,14 @@
 {
+  cominPackage,
   pkgs,
   ...
 }:
 
+let
+  cominStatusExtension = pkgs.callPackage ../../modules/gnome-extensions/comin-status {
+    comin = cominPackage;
+  };
+in
 {
   # GUI variant: full desktop user environment.
   imports = [
@@ -30,10 +36,18 @@
 
   programs.gnome-shell = {
     enable = true;
-    extensions = with pkgs.gnomeExtensions; [
-      { package = appindicator; }
-      { package = launch-new-instance; }
-      { package = gsconnect; }
-    ];
+    extensions =
+      with pkgs.gnomeExtensions;
+      [
+        { package = appindicator; }
+        { package = launch-new-instance; }
+        { package = gsconnect; }
+      ]
+      ++ [
+        {
+          id = "comin-status@enei.si";
+          package = cominStatusExtension;
+        }
+      ];
   };
 }

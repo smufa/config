@@ -62,6 +62,11 @@ modules/
   comin.nix                # comin GitOps deployment configuration
   rtl88x2eu.nix            # opt-in out-of-tree 8812eu WiFi driver module (disabled)
   rtl88x2eu-package.nix    # the driver derivation, built by the module above
+  gnome-extensions/comin-status/
+    default.nix            # packages the custom GNOME Shell extension
+    extension.js           # polls `comin status --json` and updates panel/menu
+    metadata.json          # comin-status@enei.si (GNOME Shell 51)
+    stylesheet.css         # panel state colors
 nodes/<host>/
   configuration.nix        # per-host entry point (imports the files below)
   hardware-configuration.nix  # nixos-generate-config output (hardware)
@@ -182,7 +187,9 @@ Home-manager is integrated through `home-manager.nixosModules.home-manager`
 - **`gui` variant** (`home/enei/gui.nix`) — desktop: base + extra packages,
   dconf, vscodium (nix-ide + `ms-python.python` + `detachhead.basedpyright`,
   with `python.languageServer = "None"`), gnome-shell extensions (appindicator,
-  launch-new-instance, gsconnect). Used by `kista`, `l14`, `tablet`.
+  launch-new-instance, gsconnect, and the custom `comin-status@enei.si` panel
+  indicator showing live comin eval/build/deploy state). Used by `kista`,
+  `l14`, `tablet`.
 - **`headless` variant** (`home/enei/headless.nix`) — shell tools only. Used by
   `bc250` and `vps`.
 
