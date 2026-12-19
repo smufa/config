@@ -91,10 +91,7 @@
     virtualHosts."datoteke.enei.si".extraConfig = ''
       reverse_proxy localhost:3923
     '';
-    # AliasVault (see containers.nix)
-    virtualHosts."aliasvault.enei.si".extraConfig = ''
-      reverse_proxy 127.0.0.1:8080
-    '';
+    # AliasVault moved to the vps host.
     # nca playground (see services.nca-playground above)
     virtualHosts."nca.enei.si".extraConfig = ''
       reverse_proxy 127.0.0.1:8090
