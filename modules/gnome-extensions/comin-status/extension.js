@@ -10,6 +10,7 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 const COMIN = '@COMIN@';
+const JOURNALCTL = '@JOURNALCTL@';
 const POLL_SECONDS = 2;
 const UUID = 'comin-status@enei.si';
 
@@ -48,7 +49,20 @@ function relativeTime(iso) {
 }
 
 function generationFromState(builder, deployer) {
-    return deployer?.deployment?.generation ?? builder?.generation ?? null;
+    const builderGeneration = builder?.generation ?? null;
+    const deployment = deployer?.deployment ?? null;
+
+    // Evaluation/build states and failures belong to the builder's current
+    // generation; only fall back to the deployed generation when idle.
+    if (
+        builder?.is_evaluating ||
+        builder?.is_building ||
+        builderGeneration?.eval_status === 'failed' ||
+        builderGeneration?.build_status === 'failed'
+    )
+        return builderGeneration;
+
+    return deployment?.generation ?? builderGeneration;
 }
 
 function gitFromGeneration(generation) {
@@ -62,6 +76,8 @@ class CominIndicator extends PanelMenu.Button {
 
         this._destroyed = false;
         this._polling = false;
+        this._fetchingCause = false;
+        this._lastPhase = 'offline';
         this._timeoutId = 0;
         this._cancellable = new Gio.Cancellable();
 
@@ -136,7 +152,9 @@ class CominIndicator extends PanelMenu.Button {
             evaluating: { icon: 'view-refresh-symbolic', label: 'Evaluating…', cls: 'comin-status-updating' },
             building: { icon: 'view-refresh-symbolic', label: 'Building…', cls: 'comin-status-updating' },
             deploying: { icon: 'view-refresh-symbolic', label: 'Deploying…', cls: 'comin-status-updating' },
-            failed: { icon: 'dialog-warning-symbolic', label: 'Failed', cls: 'comin-status-failed' },
+            'eval-failed': { icon: 'dialog-warning-symbolic', label: 'Eval failed', cls: 'comin-status-failed' },
+            'build-failed': { icon: 'dialog-warning-symbolic', label: 'Build failed', cls: 'comin-status-failed' },
+            'deploy-failed': { icon: 'dialog-warning-symbolic', label: 'Deploy failed', cls: 'comin-status-failed' },
             suspended: { icon: 'media-playback-pause-symbolic', label: 'Paused', cls: 'comin-status-suspended' },
             reboot: { icon: 'system-reboot-symbolic', label: 'Reboot', cls: '' },
             offline: { icon: 'network-offline-symbolic', label: 'Offline', cls: 'comin-status-offline' },
@@ -152,6 +170,7 @@ class CominIndicator extends PanelMenu.Button {
     }
 
     _applyUnavailable(reason) {
+        this._lastPhase = 'offline';
         this._setVisualState('offline');
         this._setInfoItem(this._statusItem, 'Comin: unavailable');
         this._setInfoItem(
@@ -165,9 +184,10 @@ class CominIndicator extends PanelMenu.Button {
     _applyState(state) {
         const builder = state.builder ?? {};
         const deployer = state.deployer ?? {};
+        const builderGeneration = builder.generation ?? null;
+        const deployment = deployer.deployment ?? null;
         const generation = generationFromState(builder, deployer);
         const git = gitFromGeneration(generation);
-        const deployment = deployer.deployment ?? null;
 
         let phase = 'idle';
         if (builder.is_evaluating)
@@ -176,17 +196,18 @@ class CominIndicator extends PanelMenu.Button {
             phase = 'building';
         else if (deployer.is_deploying)
             phase = 'deploying';
+        else if (builderGeneration?.eval_status === 'failed')
+            phase = 'eval-failed';
+        else if (builderGeneration?.build_status === 'failed')
+            phase = 'build-failed';
+        else if (deployment?.status === 'failed')
+            phase = 'deploy-failed';
         else if (state.is_suspended)
             phase = 'suspended';
-        else if (
-            generation?.eval_status === 'failed' ||
-            generation?.build_status === 'failed' ||
-            deployment?.status === 'failed'
-        )
-            phase = 'failed';
         else if (state.need_to_reboot)
             phase = 'reboot';
 
+        this._lastPhase = phase;
         this._setVisualState(phase);
 
         const branch = git?.selected_branch_name || 'main';
@@ -194,7 +215,9 @@ class CominIndicator extends PanelMenu.Button {
             evaluating: `Comin: evaluating ${branch}`,
             building: `Comin: building ${branch}`,
             deploying: `Comin: deploying ${branch}`,
-            failed: 'Comin: failed',
+            'eval-failed': `Comin: evaluation failed (${branch})`,
+            'build-failed': `Comin: build failed (${branch})`,
+            'deploy-failed': `Comin: deployment failed (${branch})`,
             suspended: 'Comin: suspended',
             reboot: 'Comin: up to date — reboot required',
             idle: 'Comin: up to date',
@@ -224,14 +247,62 @@ class CominIndicator extends PanelMenu.Button {
         }
 
         const error =
-            generation?.eval_err ||
-            generation?.build_err ||
+            builderGeneration?.eval_err ||
+            builderGeneration?.build_err ||
             deployment?.error_msg ||
             '';
         this._setInfoItem(
             this._errorItem,
-            error ? `Error: ${truncate(error, 90)}` : ''
+            error ? `Error: ${truncate(error, 110)}` : ''
         );
+    }
+
+    async _refreshFailureCause() {
+        if (this._fetchingCause || this._destroyed)
+            return;
+
+        this._fetchingCause = true;
+        try {
+            const proc = Gio.Subprocess.new(
+                [JOURNALCTL, '-u', 'comin', '-n', '80', '--no-pager', '-o', 'cat'],
+                Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE
+            );
+            const [stdout] = await proc.communicate_utf8_async(null, this._cancellable);
+            if (this._destroyed || !this._lastPhase.endsWith('-failed'))
+                return;
+
+            const lines = (stdout ?? '')
+                .split('\n')
+                .map(line => line
+                    .replace(/^\s*logs:\s*/, '')
+                    .replace(/^[^:]+>\s*/, '')
+                    .trim())
+                .filter(Boolean);
+
+            let best = '';
+            let bestRank = 0;
+            for (const line of lines) {
+                let rank = 0;
+                if (/No space left on device/i.test(line))
+                    rank = 4;
+                else if (/error:/i.test(line))
+                    rank = 3;
+                else if (/failed|failure/i.test(line))
+                    rank = 2;
+
+                if (rank >= bestRank && rank > 0) {
+                    best = line;
+                    bestRank = rank;
+                }
+            }
+
+            if (best)
+                this._setInfoItem(this._errorItem, `Error: ${truncate(best, 110)}`);
+        } catch {
+            // Journal access can fail; keep the generic error from the state.
+        } finally {
+            this._fetchingCause = false;
+        }
     }
 
     async _poll() {
@@ -251,6 +322,8 @@ class CominIndicator extends PanelMenu.Button {
                 throw new Error('comin status returned no output');
 
             this._applyState(JSON.parse(stdout));
+            if (this._lastPhase.endsWith('-failed'))
+                this._refreshFailureCause();
         } catch (error) {
             if (!this._destroyed)
                 this._applyUnavailable(error?.message ?? String(error));

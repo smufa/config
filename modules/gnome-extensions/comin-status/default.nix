@@ -1,4 +1,4 @@
-{ lib, stdenvNoCC, comin }:
+{ lib, stdenvNoCC, comin, systemd }:
 
 stdenvNoCC.mkDerivation {
   pname = "gnome-shell-extension-comin-status";
@@ -13,7 +13,8 @@ stdenvNoCC.mkDerivation {
     mkdir -p "$extensionDir"
     cp metadata.json extension.js stylesheet.css "$extensionDir/"
     substituteInPlace "$extensionDir/extension.js" \
-      --replace-fail "@COMIN@" "${lib.getExe comin}"
+      --replace-fail "@COMIN@" "${lib.getExe comin}" \
+      --replace-fail "@JOURNALCTL@" "${lib.getExe' systemd "journalctl"}"
     runHook postInstall
   '';
 }
