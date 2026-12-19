@@ -16,7 +16,12 @@ let
         # Machines whose userKeys may SSH into kista.
         authorizedFrom = [ "tablet" ];
       };
-      age.recipient = "age1hedw7ameh8hc9ah0uxf7k99wm2xljpnr385qs74xcw599ltqscaqk5zvfn";
+      age = {
+        # Derived from kista's /etc/ssh/ssh_host_ed25519_key.pub (ssh-to-age).
+        recipient = "age1hedw7ameh8hc9ah0uxf7k99wm2xljpnr385qs74xcw599ltqscaqk5zvfn";
+        # User age key on kista (~/.config/sops/age/keys.txt), for sops editing.
+        userRecipient = "age12uw9dsxrmt45ga6s928q0g9uqvpngsk2y0x6zr8wfdkkac334v3sxtawgl";
+      };
     };
 
     l14 = {

@@ -54,6 +54,7 @@ modules/
   desktop.nix              # shared GNOME/X11 desktop (imported by GUI hosts)
   home-manager.nix         # wires home-manager into NixOS, selecting the host variant
   comin.nix                # comin GitOps deployment configuration
+  tailscale.nix            # Headscale client wiring (imported by kista/tablet/vps for now)
   rtl88x2eu.nix            # opt-in out-of-tree 8812eu WiFi driver module (disabled)
   rtl88x2eu-package.nix    # the driver derivation, built by the module above
   gnome-extensions/comin-status/
@@ -75,8 +76,12 @@ nodes/<host>/
   disko.nix                # (vps) disko layout (GPT, EF02, /boot, /nix, /persist, tmpfs /)
   impermanence.nix         # (vps) /persist directories/files and nix.gc
   containers.nix           # (vps) podman + the AliasVault container
-  services.nix             # (vps) Caddy for aliasvault.enei.si + firewall ports
+  services.nix             # (vps) Caddy vhosts (aliasvault/headscale/headplane/auth) + firewall
   sops.nix                 # (vps) sops-nix using the persistent SSH host key
+  headscale.nix            # (vps) Headscale coordination server + OIDC/ACL settings
+  headplane.nix            # (vps) Headplane web UI for Headscale
+  pocket-id.nix            # (vps) Pocket ID OIDC provider (auth.enei.si)
+  headscale-policy.hujson  # (vps) explicit flat allow-all tailnet policy
 home/enei/
   default.nix              # username/home/stateVersion + imports programs.nix, dotfiles.nix
   gui.nix                  # desktop variant (imports packages, dconf, vscodium, gnome-shell)
@@ -89,7 +94,10 @@ home/enei/
   dconf.nix                # GNOME dconf settings
   dotfiles.nix             # placeholder for home-manager-managed dotfiles
 secrets/secrets.yaml       # encrypted secrets (sops)
-.sops.yaml                 # sops recipients (age: tablet + tablet-host + kista + vps)
+secrets/headscale.yaml     # Headplane cookie/API key + OIDC client secret (admin + vps)
+secrets/pocket-id.yaml     # Pocket ID encryption key (admin + vps)
+secrets/tailscale/<host>.yaml  # per-host Headscale pre-auth key (admin + that host)
+.sops.yaml                 # sops recipients + per-file creation rules
 AGENTS.md                  # this file
 .gitignore                 # result*, .direnv
 ```
@@ -99,6 +107,8 @@ AGENTS.md                  # this file
 ### `tablet` — Intel 2-in-1 laptop (desktop)
 - GNOME desktop (`modules/desktop.nix`).
 - podman, printing, firefox, keyd, `aarch64-linux` binfmt, USB serial udev rules.
+- Joins the Headscale tailnet via `modules/tailscale.nix`; sops-nix uses its SSH
+  host key (`/etc/ssh/ssh_host_ed25519_key`) as an age identity.
 - **Waydroid** (`virtualisation.waydroid`, `package = pkgs.waydroid-nftables`,
   `pkgs.wl-clipboard` for clipboard sharing). Requires a Wayland session.
   `waydroid-nftables` is mandatory: the 6.18 kernel has no legacy `ip_tables`
@@ -129,6 +139,8 @@ AGENTS.md                  # this file
 - AliasVault and its Caddy vhost moved to the `vps` host; the old
   `/data/aliasvault` data on kista is retained as a backup for now.
 - sops secrets here decrypt with the **SSH host key**, not the user's age key.
+- Joins the Headscale tailnet via `modules/tailscale.nix` (pre-auth key in
+  `secrets/tailscale/kista.yaml`).
 - Uses the `cache.nixos-cuda.org` substituter.
 
 ### `l14` — AMD laptop (desktop)
@@ -152,12 +164,32 @@ AGENTS.md                  # this file
   `/var/lib/containers`, `/var/lib/caddy`, `/var/lib/comin`, `/var/lib/nixos`,
   `/var/lib/NetworkManager`, `/var/log`, `/etc/machine-id` and the SSH host keys
   under `/persist`; `nix.gc` runs weekly.
-- Runs **Caddy** (TLS for `aliasvault.enei.si`, proxying to
-  `127.0.0.1:8080`) and the **AliasVault** all-in-one podman container; firewall
-  opens TCP 25/80/443/587. AliasVault data lives on `/var/lib/aliasvault`
-  (persisted), podman storage on `/var/lib/containers`, Caddy ACME state on
-  `/var/lib/caddy`. rDNS for the IPv4 is `aliasvault.enei.si`. Admin password
-  reset: `podman exec -it aliasvault aliasvault reset-admin-password -y`.
+- Runs **Caddy** (TLS for `aliasvault.enei.si`, `headscale.enei.si`,
+  `headplane.enei.si`, and `auth.enei.si`) and the **AliasVault** all-in-one
+  podman container; firewall opens TCP 25/80/443/587. AliasVault data lives on
+  `/var/lib/aliasvault` (persisted), podman storage on `/var/lib/containers`,
+  Caddy ACME state on `/var/lib/caddy`. rDNS for the IPv4 is `aliasvault.enei.si`.
+  Admin password reset: `podman exec -it aliasvault aliasvault reset-admin-password -y`.
+- Runs the Headscale tailnet stack: **Headscale** on `127.0.0.1:8081`
+  (`nodes/vps/headscale.nix`), **Headplane** on `127.0.0.1:3000`
+  (`nodes/vps/headplane.nix`), and **Pocket ID** on `127.0.0.1:1411`
+  (`nodes/vps/pocket-id.nix`). OIDC issuer is `https://auth.enei.si`; Headscale
+  and Headplane share one Pocket ID client (`client_id = "headscale"`), with
+  callback URLs `https://headscale.enei.si/oidc/callback` and
+  `https://headplane.enei.si/admin/oidc/callback`. The tailnet ACL is an
+  explicit flat allow-all policy. Persist `/var/lib/headscale`,
+  `/var/lib/headplane`, `/var/lib/pocket-id`, and `/var/lib/tailscale`.
+- Bootstrap notes for Headscale/Pocket ID/Headplane:
+  - `secrets/headscale.yaml` and `secrets/tailscale/*.yaml` are generated with
+    placeholder values until the first deploy; `api_key`, `oidc_client_secret`,
+    and per-host `authkey` must be replaced after onboarding.
+  - On `vps`, create the Headscale user, pre-auth keys, and Headplane API key
+    with `headscale users create`, `headscale preauthkeys create`, and
+    `headscale apikeys create`; update the sops secrets (admin age key + vps
+    recipient) and re-deploy.
+  - In Pocket ID, create the `headscale` client (or update `client_id` in both
+    `headscale.nix` and `headplane.nix` to the generated ID), add both callback
+    URLs, enable PKCE, and store its client secret in `secrets/headscale.yaml`.
 - `modules/common.nix` sets systemd-boot as a `mkDefault`; `vps` disables it and
   `canTouchEfiVariables`.
 - Uses `modulesPath + "/profiles/qemu-guest.nix"` for virtio drivers; openssh with
@@ -216,7 +248,7 @@ Before the first deployment:
 
 For a private repo, add a fine-grained GitHub PAT (read-only Contents) as a
 sops secret and set `auth.access_token_path` in `modules/comin.nix`. `l14` and
-`tablet` do not currently have sops-nix credentials configured in NixOS;
+`bc250` do not currently have sops-nix credentials configured in NixOS;
 configure those (or use a public repo) before enabling private-repo auth there.
 
 Comin only evaluates/activates system configurations; home-manager is covered
@@ -227,17 +259,22 @@ and a NetworkManager dispatcher hook calls `comin fetch` on `up` /
 ## Secrets (sops-nix)
 
 - The module is imported for every host but inert until a host declares
-  `sops.*` (`kista` and `vps` currently do).
-- `kista` and `vps` decrypt with their SSH host keys
-  (`/etc/ssh/ssh_host_ed25519_key`); `tablet` owns the admin age recipient and
-  also has a host recipient derived from its generated
+  `sops.*` (`kista`, `tablet`, and `vps` currently do).
+- `kista`, `tablet`, and `vps` decrypt with their SSH host keys
+  (`/etc/ssh/ssh_host_ed25519_key`); `tablet` also owns the admin age recipient,
+  and its host recipient is derived from its generated
   `/etc/ssh/ssh_host_ed25519_key.pub` (sshd itself is still disabled).
-- `.sops.yaml` lists the `tablet`, `tablet-host`, `kista`, and `vps` recipients
-  (mapped in `keys/machines.nix`). New secrets must include every host that
-  needs to read them. Existing encrypted secrets need `sops updatekeys` to wrap
-  the data key for a newly added recipient (`vps`, `tablet-host`). (The
-  encrypted file still contains old `llmkeys/*` entries; they are no longer
-  declared in any host.)
+- `.sops.yaml` lists the `tablet` admin key, `tablet-host`, `kista`,
+  `kista-user` (`age12uw…` from `~/.config/sops/age/keys.txt` on kista), and
+  `vps` (mapped in `keys/machines.nix`). The generic top-level rule includes all
+  five; specific rules narrow `secrets/tailscale/<host>.yaml` to the admin keys
+  (`tablet`, `kista-user`) + that host, and
+  `secrets/headscale.yaml`/`secrets/pocket-id.yaml` to the admin keys + `vps`.
+  New secrets must include every host that needs to read them. Existing
+  encrypted secrets need `sops updatekeys` to wrap the data key for a newly
+  added recipient (`vps`, `tablet-host`, `kista-user`). (The encrypted file
+  still contains old `llmkeys/*` entries; they are no longer declared in any
+  host.)
 
 ## Conventions & gotchas
 

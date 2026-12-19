@@ -9,7 +9,9 @@
   imports = [
     # Include the results of the hardware scan.
     ./hardware-configuration.nix
+    ./sops.nix
     ../../modules/desktop.nix
+    ../../modules/tailscale.nix
     # Out-of-tree 8812eu WiFi driver; opt-in, disabled by default.
     ../../modules/rtl88x2eu.nix
   ];

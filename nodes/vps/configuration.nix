@@ -20,6 +20,10 @@ in
     ./containers.nix
     ./services.nix
     ./sops.nix
+    ./headscale.nix
+    ./headplane.nix
+    ./pocket-id.nix
+    ../../modules/tailscale.nix
   ];
 
   networking.hostName = "vps";
@@ -50,6 +54,8 @@ in
 
   users.users.root.openssh.authorizedKeys.keys = authorizedKeys;
   users.users.enei.openssh.authorizedKeys.keys = authorizedKeys;
+
+  systemd.services.tailscaled.unitConfig.RequiresMountsFor = "/var/lib/tailscale";
 
   system.stateVersion = "26.11";
 }

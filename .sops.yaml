@@ -2,13 +2,39 @@ keys:
   - &tablet age1rl8h2murgvgkrmj04g57hl7whqqaxhg65kr076xpuflv30zgquesgwxpsq
   - &tablet-host age1l83q4tu3w86yrd8t2jcwqsclp4s2ljewrl7gz6h25rpwczgtzc9qh4yxyy
   - &kista age1hedw7ameh8hc9ah0uxf7k99wm2xljpnr385qs74xcw599ltqscaqk5zvfn
+  - &kista-user age12uw9dsxrmt45ga6s928q0g9uqvpngsk2y0x6zr8wfdkkac334v3sxtawgl
   - &vps age1uk864fgqp2pwv57pzt4my5ygah53e8weeflzjcd37fsrmu53vsaq2nn0en
 
 creation_rules:
+  - path_regex: ^secrets/tailscale/kista\.yaml$
+    key_groups:
+      - age:
+          - *tablet
+          - *kista-user
+          - *kista
+  - path_regex: ^secrets/tailscale/tablet\.yaml$
+    key_groups:
+      - age:
+          - *tablet
+          - *kista-user
+          - *tablet-host
+  - path_regex: ^secrets/tailscale/vps\.yaml$
+    key_groups:
+      - age:
+          - *tablet
+          - *kista-user
+          - *vps
+  - path_regex: ^secrets/(headscale|pocket-id)\.yaml$
+    key_groups:
+      - age:
+          - *tablet
+          - *kista-user
+          - *vps
   - path_regex: secrets/[^/]+\.(yaml|json|env|ini)$
     key_groups:
       - age:
           - *tablet
           - *tablet-host
+          - *kista-user
           - *kista
           - *vps

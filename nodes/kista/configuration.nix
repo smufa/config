@@ -25,6 +25,7 @@
     ./services.nix
     ./sops.nix
     ../../modules/desktop.nix
+    ../../modules/tailscale.nix
     # services.copyparty lives in the copyparty flake, not nixpkgs.
     # copyparty.nixosModules.default
     # services.nca-playground (the Growing-NCA playground static site) lives in

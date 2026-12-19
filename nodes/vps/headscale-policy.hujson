@@ -1,0 +1,10 @@
+{
+  // Flat trusted tailnet: every node can reach every other node.
+  "acls": [
+    {
+      "action": "accept",
+      "src": ["*"],
+      "dst": ["*:*"]
+    }
+  ]
+}

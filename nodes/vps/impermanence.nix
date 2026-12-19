@@ -18,6 +18,29 @@
       "/var/lib/aliasvault"
       # Podman image and container storage.
       "/var/lib/containers"
+      # Headscale coordination state (SQLite DB, Noise/DERP keys).
+      {
+        directory = "/var/lib/headscale";
+        user = "headscale";
+        group = "headscale";
+        mode = "0750";
+      }
+      # Headplane database and session/agent state.
+      {
+        directory = "/var/lib/headplane";
+        user = "headscale";
+        group = "headscale";
+        mode = "0750";
+      }
+      # Pocket ID (authentication/OIDC) SQLite data.
+      {
+        directory = "/var/lib/pocket-id";
+        user = "pocket-id";
+        group = "pocket-id";
+        mode = "0750";
+      }
+      # Tailscale node identity/state for vps itself.
+      "/var/lib/tailscale"
       # Caddy ACME account key and TLS certificates.
       {
         directory = "/var/lib/caddy";
