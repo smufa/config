@@ -2,6 +2,7 @@ import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
+import Pango from 'gi://Pango';
 import St from 'gi://St';
 
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -77,6 +78,8 @@ class CominIndicator extends PanelMenu.Button {
         this._destroyed = false;
         this._polling = false;
         this._fetchingCause = false;
+        this._togglingPause = false;
+        this._suspended = false;
         this._lastPhase = 'offline';
         this._timeoutId = 0;
         this._cancellable = new Gio.Cancellable();
@@ -100,16 +103,27 @@ class CominIndicator extends PanelMenu.Button {
         this._box.add_child(this._label);
         this.add_child(this._box);
 
-        this._statusItem = this._addInfoItem('Comin: checking…');
-        this._detailItem = this._addInfoItem('');
-        this._deployItem = this._addInfoItem('');
-        this._errorItem = this._addInfoItem('');
+        this._statusItem = this._addInfoItem('Comin · Checking…', 'comin-status-title');
+        this._detailItem = this._addInfoItem('', 'comin-commit');
+        this._subjectItem = this._addInfoItem('', 'comin-subject');
+        this._deployItem = this._addInfoItem('', 'comin-muted');
+        this._errorItem = this._addInfoItem('', 'comin-error');
 
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
-        this._fetchItem = this.menu.addAction('Fetch now', () => {
-            this._fetchNow();
-        });
+        this._pauseItem = new PopupMenu.PopupImageMenuItem(
+            'Pause builds',
+            'media-playback-pause-symbolic'
+        );
+        this._pauseItem.connect('activate', () => this._togglePause());
+        this.menu.addMenuItem(this._pauseItem);
+
+        this._fetchItem = new PopupMenu.PopupImageMenuItem(
+            'Fetch now',
+            'view-refresh-symbolic'
+        );
+        this._fetchItem.connect('activate', () => this._fetchNow());
+        this.menu.addMenuItem(this._fetchItem);
 
         this.connect('destroy', () => this._cleanup());
 
@@ -125,10 +139,15 @@ class CominIndicator extends PanelMenu.Button {
         this._poll();
     }
 
-    _addInfoItem(text) {
+    _addInfoItem(text, styleClass = '') {
         const item = new PopupMenu.PopupMenuItem(text);
         item.reactive = false;
         item.can_focus = false;
+        item.add_style_class_name('comin-info-item');
+        item.label.add_style_class_name('comin-info-label');
+        if (styleClass)
+            item.label.add_style_class_name(styleClass);
+        item.label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
         this.menu.addMenuItem(item);
         return item;
     }
@@ -169,16 +188,32 @@ class CominIndicator extends PanelMenu.Button {
             this._box.add_style_class_name(visual.cls);
     }
 
+    _setActionEnabled(item, enabled) {
+        item.setSensitive(enabled);
+        item.reactive = enabled;
+    }
+
+    _syncPauseAction() {
+        const label = this._suspended ? 'Resume builds' : 'Pause builds';
+        const icon = this._suspended
+            ? 'media-playback-start-symbolic'
+            : 'media-playback-pause-symbolic';
+        this._pauseItem.label.text = label;
+        this._pauseItem.setIcon(icon);
+    }
+
     _applyUnavailable(reason) {
         this._lastPhase = 'offline';
+        this._suspended = false;
         this._setVisualState('offline');
-        this._setInfoItem(this._statusItem, 'Comin: unavailable');
-        this._setInfoItem(
-            this._detailItem,
-            truncate(reason, 90)
-        );
+        this._setInfoItem(this._statusItem, 'Comin · Unavailable');
+        this._setInfoItem(this._detailItem, '');
+        this._setInfoItem(this._subjectItem, '');
         this._setInfoItem(this._deployItem, '');
-        this._setInfoItem(this._errorItem, '');
+        this._setInfoItem(this._errorItem, `Error: ${truncate(reason, 120)}`);
+        this._syncPauseAction();
+        this._setActionEnabled(this._pauseItem, false);
+        this._setActionEnabled(this._fetchItem, false);
     }
 
     _applyState(state) {
@@ -189,6 +224,8 @@ class CominIndicator extends PanelMenu.Button {
         const generation = generationFromState(builder, deployer);
         const git = gitFromGeneration(generation);
 
+        this._suspended = Boolean(state.is_suspended);
+
         let phase = 'idle';
         if (builder.is_evaluating)
             phase = 'evaluating';
@@ -196,14 +233,14 @@ class CominIndicator extends PanelMenu.Button {
             phase = 'building';
         else if (deployer.is_deploying)
             phase = 'deploying';
+        else if (this._suspended)
+            phase = 'suspended';
         else if (builderGeneration?.eval_status === 'failed')
             phase = 'eval-failed';
         else if (builderGeneration?.build_status === 'failed')
             phase = 'build-failed';
         else if (deployment?.status === 'failed')
             phase = 'deploy-failed';
-        else if (state.is_suspended)
-            phase = 'suspended';
         else if (state.need_to_reboot)
             phase = 'reboot';
 
@@ -212,27 +249,26 @@ class CominIndicator extends PanelMenu.Button {
 
         const branch = git?.selected_branch_name || 'main';
         const statusLabels = {
-            evaluating: `Comin: evaluating ${branch}`,
-            building: `Comin: building ${branch}`,
-            deploying: `Comin: deploying ${branch}`,
-            'eval-failed': `Comin: evaluation failed (${branch})`,
-            'build-failed': `Comin: build failed (${branch})`,
-            'deploy-failed': `Comin: deployment failed (${branch})`,
-            suspended: 'Comin: suspended',
-            reboot: 'Comin: up to date — reboot required',
-            idle: 'Comin: up to date',
+            evaluating: `Comin · Evaluating ${branch}`,
+            building: `Comin · Building ${branch}`,
+            deploying: `Comin · Deploying ${branch}`,
+            'eval-failed': `Comin · Evaluation failed`,
+            'build-failed': `Comin · Build failed`,
+            'deploy-failed': `Comin · Deployment failed`,
+            suspended: `Comin · Paused`,
+            reboot: `Comin · Reboot required`,
+            idle: `Comin · Up to date`,
         };
         this._setInfoItem(this._statusItem, statusLabels[phase]);
 
         if (git) {
             const commit = truncate(git.selected_commit_id ?? '', 7);
-            const subject = truncate(git.selected_commit_msg ?? '', 48);
-            this._setInfoItem(
-                this._detailItem,
-                `Commit: ${branch} @ ${commit}${subject ? ` — ${subject}` : ''}`
-            );
+            const subject = truncate(git.selected_commit_msg ?? '', 64);
+            this._setInfoItem(this._detailItem, `${branch} @ ${commit}`);
+            this._setInfoItem(this._subjectItem, subject);
         } else {
             this._setInfoItem(this._detailItem, '');
+            this._setInfoItem(this._subjectItem, '');
         }
 
         if (deployment) {
@@ -240,7 +276,7 @@ class CominIndicator extends PanelMenu.Button {
             const when = relativeTime(deployment.ended_at || deployment.started_at);
             this._setInfoItem(
                 this._deployItem,
-                `Last deploy: ${deployment.status ?? 'unknown'} (${operation})${when ? ` — ${when}` : ''}`
+                `Last deploy: ${deployment.status ?? 'unknown'} · ${operation}${when ? ` · ${when}` : ''}`
             );
         } else {
             this._setInfoItem(this._deployItem, '');
@@ -253,8 +289,12 @@ class CominIndicator extends PanelMenu.Button {
             '';
         this._setInfoItem(
             this._errorItem,
-            error ? `Error: ${truncate(error, 110)}` : ''
+            error ? `Error: ${truncate(error, 120)}` : ''
         );
+
+        this._syncPauseAction();
+        this._setActionEnabled(this._pauseItem, true);
+        this._setActionEnabled(this._fetchItem, true);
     }
 
     async _refreshFailureCause() {
@@ -332,12 +372,12 @@ class CominIndicator extends PanelMenu.Button {
         }
     }
 
-    async _fetchNow() {
+    async _runCominCommand(command) {
         if (this._destroyed)
             return;
         try {
             const proc = Gio.Subprocess.new(
-                [COMIN, 'fetch'],
+                [COMIN, command],
                 Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE
             );
             await proc.wait_check_async(null);
@@ -346,6 +386,23 @@ class CominIndicator extends PanelMenu.Button {
         }
         if (!this._destroyed)
             this._poll();
+    }
+
+    async _fetchNow() {
+        await this._runCominCommand('fetch');
+    }
+
+    async _togglePause() {
+        if (this._togglingPause || this._destroyed)
+            return;
+        this._togglingPause = true;
+        this._setActionEnabled(this._pauseItem, false);
+        this._setActionEnabled(this._fetchItem, false);
+        try {
+            await this._runCominCommand(this._suspended ? 'resume' : 'suspend');
+        } finally {
+            this._togglingPause = false;
+        }
     }
 
     _cleanup() {

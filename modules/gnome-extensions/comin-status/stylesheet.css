@@ -19,3 +19,29 @@
 .comin-status-offline .comin-status-icon {
   color: #9a9996;
 }
+
+.comin-info-label {
+  -st-natural-width: 20em;
+  max-width: 20em;
+}
+
+.comin-status-title {
+  font-weight: bold;
+}
+
+.comin-commit {
+  font-family: monospace;
+}
+
+.comin-subject {
+  color: #b0b0b0;
+  font-style: italic;
+}
+
+.comin-muted {
+  color: #b0b0b0;
+}
+
+.comin-error {
+  color: #ff7c75;
+}
