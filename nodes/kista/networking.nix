@@ -54,10 +54,8 @@
 
   # Open ports in the firewall.
   networking.firewall.allowedTCPPorts = [
-    25
     80
     443
-    587
     1666
     23568
   ];
