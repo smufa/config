@@ -19,6 +19,7 @@ pull-based GitOps deployment.
 | `nca` | `smufa/nca` | Growing-NCA playground (static site) + `services.nca-playground` module (follows `nixpkgs`) |
 | `comin` | `nlewo/comin` | Pull-based GitOps deployment service (follows `nixpkgs`) |
 | `disko` | `nix-community/disko` | Declarative disk layout for the `vps` host (follows `nixpkgs`) |
+| `impermanence` | `nix-community/impermanence` | tmpfs-root persistence for the `vps` host (follows `nixpkgs`) |
 | `llm-agents` | `numtide/llm-agents.nix` | Provides `opencode-browse` (own nixpkgs pin to hit Numtide's cache) |
 
 **Outputs:**
@@ -72,7 +73,8 @@ nodes/<host>/
   containers.nix           # (kista) podman + the AliasVault container
   services.nix             # (kista) sunshine, openssh, caddy
   sops.nix                 # (kista) sops secrets
-  disko.nix                # (vps) disko disk layout (GPT, EF02 BIOS boot, ext4 root)
+  disko.nix                # (vps) disko layout (GPT, EF02, /boot, /nix, /persist, tmpfs /)
+  impermanence.nix         # (vps) /persist directories/files and nix.gc
 home/enei/
   default.nix              # username/home/stateVersion + imports programs.nix, dotfiles.nix
   gui.nix                  # desktop variant (imports packages, dconf, vscodium, gnome-shell)
@@ -145,18 +147,24 @@ AGENTS.md                  # this file
 - openssh enabled; firewall disabled.
 - Uses the `headless` home-manager variant.
 
-### `vps` — Hetzner Cloud CX23 (x86_64 headless)
+### `vps` — Hetzner Cloud CX23 (x86_64 headless, impermanent root)
 - Intended for Headscale/Caddy etc.; hostname `vps` matches `nixosConfigurations.vps`.
 - **Legacy BIOS / GRUB**: Hetzner's CX (Intel) instances boot SeaBIOS, not UEFI.
-  `nodes/vps/disko.nix` puts a 1 MiB `EF02` BIOS boot partition on GPT and an ext4
-  root on `/dev/sda`; disko derives `boot.loader.grub.devices` from the `EF02`
-  partition. Do not also set `boot.loader.grub.device`.
+  `nodes/vps/disko.nix` puts a 1 MiB `EF02` BIOS boot partition, a 1 GiB ext4
+  `/boot`, a 12 GiB ext4 `/nix` and the rest ext4 `/persist` on `/dev/sda`; `/`
+  is a fresh 2 GiB tmpfs on every boot. Disko derives
+  `boot.loader.grub.devices` from the `EF02` partition. Do not also set
+  `boot.loader.grub.device`.
+- `nodes/vps/impermanence.nix` persists `/home/enei`, `/var/lib/comin`,
+  `/var/lib/nixos`, `/var/lib/NetworkManager`, `/var/log`, `/etc/machine-id`
+  and the SSH host keys under `/persist`; `nix.gc` runs weekly.
 - `modules/common.nix` sets systemd-boot as a `mkDefault`; `vps` disables it and
   `canTouchEfiVariables`.
 - Uses `modulesPath + "/profiles/qemu-guest.nix"` for virtio drivers; openssh with
   key-only root/enei login; uses the `headless` home-manager variant.
-- Bootstrap with nixos-anywhere from a machine with the repo checked out (the
-  VPS needs to be in rescue mode):
+- Bootstrap **reinstalls and repartitions `/dev/sda`** via nixos-anywhere (stop
+  comin first if the new config is already pushed; kexec works from the running
+  system, rescue mode is not required):
   ```sh
   nix run github:nix-community/nixos-anywhere -- \
     --flake .#vps \
