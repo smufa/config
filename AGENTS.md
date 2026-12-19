@@ -89,7 +89,7 @@ home/enei/
   dconf.nix                # GNOME dconf settings
   dotfiles.nix             # placeholder for home-manager-managed dotfiles
 secrets/secrets.yaml       # encrypted secrets (sops)
-.sops.yaml                 # sops recipients (age: tablet + kista + vps)
+.sops.yaml                 # sops recipients (age: tablet + tablet-host + kista + vps)
 AGENTS.md                  # this file
 .gitignore                 # result*, .direnv
 ```
@@ -229,12 +229,15 @@ and a NetworkManager dispatcher hook calls `comin fetch` on `up` /
 - The module is imported for every host but inert until a host declares
   `sops.*` (`kista` and `vps` currently do).
 - `kista` and `vps` decrypt with their SSH host keys
-  (`/etc/ssh/ssh_host_ed25519_key`); `tablet` owns the admin age recipient.
-- `.sops.yaml` lists the `tablet`, `kista`, and `vps` recipients (mapped in
-  `keys/machines.nix`). New secrets must include every host that needs to read
-  them. Existing encrypted secrets need `sops updatekeys` to wrap the data key
-  for a newly added recipient (`vps`). (The encrypted file still contains old
-  `llmkeys/*` entries; they are no longer declared in any host.)
+  (`/etc/ssh/ssh_host_ed25519_key`); `tablet` owns the admin age recipient and
+  also has a host recipient derived from its generated
+  `/etc/ssh/ssh_host_ed25519_key.pub` (sshd itself is still disabled).
+- `.sops.yaml` lists the `tablet`, `tablet-host`, `kista`, and `vps` recipients
+  (mapped in `keys/machines.nix`). New secrets must include every host that
+  needs to read them. Existing encrypted secrets need `sops updatekeys` to wrap
+  the data key for a newly added recipient (`vps`, `tablet-host`). (The
+  encrypted file still contains old `llmkeys/*` entries; they are no longer
+  declared in any host.)
 
 ## Conventions & gotchas
 

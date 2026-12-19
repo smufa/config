@@ -30,8 +30,12 @@ let
           "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEzwOMX+4V9RWto4kBmzRsAT4N5j4PnOlar08rfGo85M tablet"
         ];
       };
-      # admin recipient in .sops.yaml — tablet's age key.
-      age.recipient = "age1rl8h2murgvgkrmj04g57hl7whqqaxhg65kr076xpuflv30zgquesgwxpsq";
+      age = {
+        # Admin recipient in .sops.yaml — tablet's user age key.
+        recipient = "age1rl8h2murgvgkrmj04g57hl7whqqaxhg65kr076xpuflv30zgquesgwxpsq";
+        # Derived from tablet's /etc/ssh/ssh_host_ed25519_key.pub (ssh-to-age).
+        hostRecipient = "age1l83q4tu3w86yrd8t2jcwqsclp4s2ljewrl7gz6h25rpwczgtzc9qh4yxyy";
+      };
     };
 
     vps = {
