@@ -17,6 +17,14 @@ in
     ./dconf.nix
   ];
 
+  programs.chromium = {
+    enable = true;
+    package = pkgs.ungoogled-chromium;
+    commandLineArgs = [
+      "--enable-features=MatchSourceAudioChannelLayout"
+    ];
+  };
+
   programs.vscodium = {
     enable = true;
     package = pkgs.vscodium;
