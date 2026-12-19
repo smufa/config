@@ -70,7 +70,7 @@ class CominIndicator extends PanelMenu.Button {
         });
 
         this._icon = new St.Icon({
-            icon_name: 'emblem-synchronizing-symbolic',
+            icon_name: 'view-refresh-symbolic',
             style_class: 'system-status-icon comin-status-icon',
         });
         this._label = new St.Label({
@@ -133,14 +133,14 @@ class CominIndicator extends PanelMenu.Button {
             this._box.remove_style_class_name(cls);
 
         const visuals = {
-            evaluating: { icon: 'emblem-synchronizing-symbolic', label: 'Evaluating…', cls: 'comin-status-updating' },
-            building: { icon: 'emblem-synchronizing-symbolic', label: 'Building…', cls: 'comin-status-updating' },
-            deploying: { icon: 'emblem-synchronizing-symbolic', label: 'Deploying…', cls: 'comin-status-updating' },
+            evaluating: { icon: 'view-refresh-symbolic', label: 'Evaluating…', cls: 'comin-status-updating' },
+            building: { icon: 'view-refresh-symbolic', label: 'Building…', cls: 'comin-status-updating' },
+            deploying: { icon: 'view-refresh-symbolic', label: 'Deploying…', cls: 'comin-status-updating' },
             failed: { icon: 'dialog-warning-symbolic', label: 'Failed', cls: 'comin-status-failed' },
             suspended: { icon: 'media-playback-pause-symbolic', label: 'Paused', cls: 'comin-status-suspended' },
             reboot: { icon: 'system-reboot-symbolic', label: 'Reboot', cls: '' },
             offline: { icon: 'network-offline-symbolic', label: 'Offline', cls: 'comin-status-offline' },
-            idle: { icon: 'emblem-ok-symbolic', label: '', cls: '' },
+            idle: { icon: 'object-select-symbolic', label: '', cls: '' },
         };
 
         const visual = visuals[phase] ?? visuals.offline;
