@@ -1,5 +1,6 @@
 # vps — Hetzner Cloud CX23 (x86_64) running Headscale/Caddy. Entry point;
-# disk layout is declared in disko.nix.
+# disk layout and tmpfs-root impermanence are declared in disko.nix and
+# impermanence.nix.
 {
   lib,
   modulesPath,
@@ -21,9 +22,16 @@ in
     # Hetzner Cloud instances run under QEMU/KVM with virtio devices.
     (modulesPath + "/profiles/qemu-guest.nix")
     ./disko.nix
+    ./impermanence.nix
   ];
 
   networking.hostName = "vps";
+
+  # Required by impermanence: the tmpfs root, /nix and /persist must all be
+  # available before the initrd hands over to stage 2.
+  fileSystems."/".neededForBoot = true;
+  fileSystems."/nix".neededForBoot = true;
+  fileSystems."/persist".neededForBoot = true;
 
   # Hetzner's CX (Intel) instances boot legacy BIOS (SeaBIOS), not UEFI.
   # disko derives boot.loader.grub.devices from the EF02 partition in disko.nix.

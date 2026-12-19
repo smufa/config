@@ -43,6 +43,10 @@
       url = "github:nix-community/disko";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    impermanence = {
+      url = "github:nix-community/impermanence";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     # Keep llm-agents' own nixpkgs pin so the opencode-browse package hits the
     # Numtide binary cache instead of rebuilding from a mismatched stable pkgs.
     llm-agents.url = "github:numtide/llm-agents.nix";
@@ -60,6 +64,7 @@
       nca,
       comin,
       disko,
+      impermanence,
       llm-agents,
     }:
     let
@@ -112,7 +117,8 @@
             ./modules/comin.nix
             ./nodes/${host}/configuration.nix
           ]
-          ++ nixpkgs.lib.optional (host == "vps") disko.nixosModules.disko;
+          ++ nixpkgs.lib.optional (host == "vps") disko.nixosModules.disko
+          ++ nixpkgs.lib.optional (host == "vps") impermanence.nixosModules.impermanence;
         };
     in
     {
