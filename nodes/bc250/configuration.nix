@@ -16,44 +16,6 @@
 
   networking.hostName = "bc250"; # Define your hostname.
 
-  networking.wireguard.interfaces = {
-    mesh = {
-      listenPort = 23568;
-      ips = [ "10.2.2.3/24" ];
-
-      privateKeyFile = "/var/lib/wgautomesh/mesh.key";
-    };
-  };
-
-  services.wgautomesh = {
-    enable = true;
-    openFirewall = true;
-    enablePersistence = true;
-    enableGossipEncryption = true;
-    gossipSecretFile = "/var/lib/wgautomesh/gossip";
-    settings = {
-      interface = "mesh";
-      lan_discovery = true;
-      peers = [
-        {
-          pubkey = "MZkytHBVhrLKqyR6DMUygURqxZ3jgZntTQn/TisWEgA=";
-          address = "10.2.2.2";
-          endpoint = "enei.si:23568";
-        }
-        {
-          pubkey = "xw60N9Tu+zsci+lTGs367UdefeUoomyexpXOoDGM+T4=";
-          address = "10.2.2.1";
-          endpoint = "enei.si:23568";
-        }
-        {
-          pubkey = "MI9UbxZfTpB35ve+8L/3JaKpldplW3sv15rXYEiQtXo=";
-          address = "10.2.2.4";
-          endpoint = "enei.si:23568";
-        }
-      ];
-    };
-  };
-
   # Define a user account. Don't forget to set a password with ‘passwd’.
   users.users.enei = {
     extraGroups = [

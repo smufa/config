@@ -1,10 +1,12 @@
 keys:
-  - &admin age1rl8h2murgvgkrmj04g57hl7whqqaxhg65kr076xpuflv30zgquesgwxpsq
+  - &tablet age1rl8h2murgvgkrmj04g57hl7whqqaxhg65kr076xpuflv30zgquesgwxpsq
   - &kista age1hedw7ameh8hc9ah0uxf7k99wm2xljpnr385qs74xcw599ltqscaqk5zvfn
+  - &vps age1uk864fgqp2pwv57pzt4my5ygah53e8weeflzjcd37fsrmu53vsaq2nn0en
 
 creation_rules:
   - path_regex: secrets/[^/]+\.(yaml|json|env|ini)$
     key_groups:
       - age:
-          - *admin
+          - *tablet
           - *kista
+          - *vps

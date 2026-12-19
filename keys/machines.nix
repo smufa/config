@@ -1,0 +1,54 @@
+{ lib }:
+
+let
+  machines = {
+    bc250 = {
+      homeVariant = "headless";
+    };
+
+    kista = {
+      homeVariant = "gui";
+      ssh = {
+        # Public keys stored on kista (the machine that owns the key).
+        userKeys = [
+          "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKB7piUC0mjzZyOjtgL2dZR4p8rCdM0HtsL4s4zx+GgX kista"
+        ];
+        # Machines whose userKeys may SSH into kista.
+        authorizedFrom = [ "tablet" ];
+      };
+      age.recipient = "age1hedw7ameh8hc9ah0uxf7k99wm2xljpnr385qs74xcw599ltqscaqk5zvfn";
+    };
+
+    l14 = {
+      homeVariant = "gui";
+    };
+
+    tablet = {
+      homeVariant = "gui";
+      ssh = {
+        userKeys = [
+          "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEzwOMX+4V9RWto4kBmzRsAT4N5j4PnOlar08rfGo85M tablet"
+        ];
+      };
+      # admin recipient in .sops.yaml — tablet's age key.
+      age.recipient = "age1rl8h2murgvgkrmj04g57hl7whqqaxhg65kr076xpuflv30zgquesgwxpsq";
+    };
+
+    vps = {
+      homeVariant = "headless";
+      ssh = {
+        authorizedFrom = [
+          "tablet"
+          "kista"
+        ];
+      };
+      # Derived from vps's /etc/ssh/ssh_host_ed25519_key.pub (ssh-to-age).
+      age.recipient = "age1uk864fgqp2pwv57pzt4my5ygah53e8weeflzjcd37fsrmu53vsaq2nn0en";
+    };
+  };
+
+  sshKeysFor = names: lib.concatMap (name: machines.${name}.ssh.userKeys or [ ]) names;
+in
+{
+  inherit machines sshKeysFor;
+}

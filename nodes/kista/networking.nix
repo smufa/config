@@ -40,10 +40,7 @@
   #   defaultGateway = "84.255.192.1";
   #   nameservers = [ "1.1.1.1" ];
   # };
-  networking.firewall.trustedInterfaces = [
-    "wlp7s0"
-    "mesh"
-  ];
+  networking.firewall.trustedInterfaces = [ "wlp7s0" ];
 
   # LAN resolution for *.enei.si.
   # services.dnsmasq.enable = true;
@@ -56,46 +53,7 @@
   networking.firewall.allowedTCPPorts = [
     80
     443
-    1666
-    23568
-  ];
-
-  networking.firewall.allowedUDPPorts = [
-    1666
-    23568
   ];
   # Or disable the firewall altogether.
   # networking.firewall.enable = false;
-
-  # WireGuard mesh hub (10.2.2.1).
-  networking.wireguard.interfaces = {
-    mesh = {
-      listenPort = 23568;
-      ips = [ "10.2.2.1/24" ];
-
-      privateKeyFile = "/var/lib/wgautomesh/mesh.key";
-    };
-  };
-
-  services.wgautomesh = {
-    enable = true;
-    openFirewall = true;
-    enablePersistence = true;
-    enableGossipEncryption = true;
-    gossipSecretFile = "/var/lib/wgautomesh/gossip";
-    settings = {
-      interface = "mesh";
-      lan_discovery = true;
-      peers = [
-        {
-          pubkey = "MZkytHBVhrLKqyR6DMUygURqxZ3jgZntTQn/TisWEgA=";
-          address = "10.2.2.2";
-        }
-        {
-          pubkey = "4Di3gp9vWoaqGdHzeZN9J4JPLPJZGDbo7MqhVzl7FSU=";
-          address = "10.2.2.3";
-        }
-      ];
-    };
-  };
 }

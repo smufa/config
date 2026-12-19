@@ -34,18 +34,11 @@ pull-based GitOps deployment.
 set, threaded into every host as `pkgs-unstable` and into home-manager via
 `home-manager.extraSpecialArgs`.
 
-The host registry is the `hosts` attrset in `flake.nix`, mapping each host name
-to its home-manager variant (`gui` or `headless`):
-
-```nix
-hosts = {
-  bc250 = "headless";
-  kista = "gui";
-  l14 = "gui";
-  tablet = "gui";
-  vps = "headless";
-};
-```
+The machine/key registry is `keys/machines.nix`. Each machine record holds
+`homeVariant` (`gui` or `headless`), SSH user keys owned by that machine,
+who may SSH into it, and its sops age recipient. `flake.nix` derives the host
+map and `sshKeysFor` helper from it; node configs never contain raw key
+strings.
 
 `mkSystem` builds each `nixosSystem` from `modules/common.nix`,
 `modules/home-manager.nix`, `modules/comin.nix`, and
@@ -55,6 +48,7 @@ hosts = {
 
 ```
 flake.nix                  # inputs + host registry + nixosConfigurations
+keys/machines.nix          # per-machine public keys (SSH user keys + age recipients)
 modules/
   common.nix               # shared by all hosts (boot, locale, nix settings, user, fish, allowUnfree)
   desktop.nix              # shared GNOME/X11 desktop (imported by GUI hosts)
@@ -70,7 +64,7 @@ modules/
 nodes/<host>/
   configuration.nix        # per-host entry point (imports the files below)
   hardware-configuration.nix  # nixos-generate-config output (hardware)
-  networking.nix           # (kista) interfaces, wireguard/wgautomesh, firewall
+  networking.nix           # (kista) firewall and DNS config
   graphics.nix             # (kista) NVIDIA driver + CUDA-relevant hardware bits
   desktop.nix              # (kista) autologin, GNOME excludes, uinput/udev
   audio.nix                # (kista) PipeWire/ALSA 5.1 surround config
@@ -82,6 +76,7 @@ nodes/<host>/
   impermanence.nix         # (vps) /persist directories/files and nix.gc
   containers.nix           # (vps) podman + the AliasVault container
   services.nix             # (vps) Caddy for aliasvault.enei.si + firewall ports
+  sops.nix                 # (vps) sops-nix using the persistent SSH host key
 home/enei/
   default.nix              # username/home/stateVersion + imports programs.nix, dotfiles.nix
   gui.nix                  # desktop variant (imports packages, dconf, vscodium, gnome-shell)
@@ -94,7 +89,7 @@ home/enei/
   dconf.nix                # GNOME dconf settings
   dotfiles.nix             # placeholder for home-manager-managed dotfiles
 secrets/secrets.yaml       # encrypted secrets (sops)
-.sops.yaml                 # sops recipients (age: admin + kista)
+.sops.yaml                 # sops recipients (age: tablet + kista + vps)
 AGENTS.md                  # this file
 .gitignore                 # result*, .direnv
 ```
@@ -127,9 +122,6 @@ AGENTS.md                  # this file
   production drivers (595.x) dropped Pascal, so keep it on the 580 LTSB branch.
   `cudaCapabilities = ["6.1"]` is set accordingly; nixpkgs 26.11 defaults to
   CUDA 13 which dropped Pascal, so kista overlays `cudaPackages_12_9`.
-- WireGuard mesh hub (`10.2.2.1`) + `wgautomesh`, peers `l14` (`10.2.2.2`),
-  `bc250` (`10.2.2.3`) and a device at `10.2.2.4` that is **not** managed by
-  this repo.
 - Services: sunshine (CUDA build), caddy (reverse proxy), openssh, podman,
   nix-ld. Ollama is commented out in `services.nix` (needs
   `pkgs-unstable.ollama-cuda` when re-enabled). Copyparty/nca modules and
@@ -141,12 +133,10 @@ AGENTS.md                  # this file
 
 ### `l14` — AMD laptop (desktop)
 - GNOME desktop; suspend-then-hibernate on lid/power/idle.
-- WireGuard mesh node (10.2.2.2) + `wgautomesh`; firewall **disabled**.
 - podman, printing, firefox, tinysparql/localsearch, `aarch64-linux` binfmt, nix-ld.
 
 ### `bc250` — AMD headless server
 - No GUI (does **not** import `modules/desktop.nix`).
-- WireGuard mesh node (10.2.2.3) + `wgautomesh`.
 - openssh enabled; firewall disabled.
 - Uses the `headless` home-manager variant.
 
@@ -171,7 +161,10 @@ AGENTS.md                  # this file
 - `modules/common.nix` sets systemd-boot as a `mkDefault`; `vps` disables it and
   `canTouchEfiVariables`.
 - Uses `modulesPath + "/profiles/qemu-guest.nix"` for virtio drivers; openssh with
-  key-only root/enei login; uses the `headless` home-manager variant.
+  key-only root/enei login (authorized keys for machines listed in
+  `keys/machines.nix`); uses the `headless` home-manager variant.
+- sops-nix decrypts with the persistent `/etc/ssh/ssh_host_ed25519_key`; its
+  age recipient is `age1uk86…` in `keys/machines.nix` and `.sops.yaml`.
 - Bootstrap **reinstalls and repartitions `/dev/sda`** via nixos-anywhere (stop
   comin first if the new config is already pushed; kexec works from the running
   system, rescue mode is not required):
@@ -222,8 +215,8 @@ Before the first deployment:
    install comin and start the service.
 
 For a private repo, add a fine-grained GitHub PAT (read-only Contents) as a
-sops secret and set `auth.access_token_path` in `modules/comin.nix`. Laptop
-hosts `l14` and `tablet` do not currently have sops-nix credentials configured;
+sops secret and set `auth.access_token_path` in `modules/comin.nix`. `l14` and
+`tablet` do not currently have sops-nix credentials configured in NixOS;
 configure those (or use a public repo) before enabling private-repo auth there.
 
 Comin only evaluates/activates system configurations; home-manager is covered
@@ -234,11 +227,14 @@ and a NetworkManager dispatcher hook calls `comin fetch` on `up` /
 ## Secrets (sops-nix)
 
 - The module is imported for every host but inert until a host declares
-  `sops.*` (currently only `kista`).
-- `kista` decrypts with its SSH host key (`/etc/ssh/ssh_host_ed25519_key`).
-- `.sops.yaml` currently lists the `admin` and `kista` recipients. New secrets
-  must include every host that needs to read them. (The encrypted file still
-  contains old `llmkeys/*` entries; they are no longer declared in any host.)
+  `sops.*` (`kista` and `vps` currently do).
+- `kista` and `vps` decrypt with their SSH host keys
+  (`/etc/ssh/ssh_host_ed25519_key`); `tablet` owns the admin age recipient.
+- `.sops.yaml` lists the `tablet`, `kista`, and `vps` recipients (mapped in
+  `keys/machines.nix`). New secrets must include every host that needs to read
+  them. Existing encrypted secrets need `sops updatekeys` to wrap the data key
+  for a newly added recipient (`vps`). (The encrypted file still contains old
+  `llmkeys/*` entries; they are no longer declared in any host.)
 
 ## Conventions & gotchas
 

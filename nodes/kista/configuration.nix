@@ -1,13 +1,14 @@
 # kista — NVIDIA desktop / home server. Entry point: host identity, users,
 # root filesystem layout and nix-level settings. The rest is split into
-# networking.nix, graphics.nix, desktop.nix, audio.nix, containers.nix,
-# services.nix and sops.nix; attic.nix holds commented-out reference
-# configuration (not imported).
+# networking.nix, graphics.nix, desktop.nix, audio.nix, bluetooth.nix,
+# containers.nix, services.nix and sops.nix.
 
 {
+  machines,
   pkgs,
   copyparty,
   nca,
+  sshKeysFor,
   ...
 }:
 
@@ -55,13 +56,7 @@
       "uinput"
       "podman"
     ];
-    openssh.authorizedKeys.keys = [
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE8krEw+sa/srDzKfrj/IR1WzFS+XNgEs/FLz5G6xu9L"
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINDIHvsKpMOlk3ZnAK+9ehLZjfxkiJFCCTN0wupcGh1g"
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILX6hvpNTtCU+Ie0UB3ZjKOinIqgsyTPoxFMB3Wbq+eR"
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGWm9eZNZxBWCncMxJiLYRsjFo4vZAQu0HYZDOWIILMo"
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEzwOMX+4V9RWto4kBmzRsAT4N5j4PnOlar08rfGo85M" # laptop
-    ];
+    openssh.authorizedKeys.keys = sshKeysFor machines.kista.ssh.authorizedFrom;
   };
 
   # GTX 1070 (Pascal, compute 6.1) — keep CUDA targets in sync with the driver.

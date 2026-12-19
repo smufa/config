@@ -17,39 +17,6 @@
 
   networking.hostName = "l14"; # Define your hostname.
 
-  networking.wireguard.interfaces = {
-    mesh = {
-      listenPort = 23568;
-      ips = [ "10.2.2.2/24" ];
-
-      privateKeyFile = "/var/lib/wgautomesh/mesh.key";
-    };
-  };
-
-  services.wgautomesh = {
-    enable = true;
-    openFirewall = true;
-    enablePersistence = true;
-    enableGossipEncryption = true;
-    gossipSecretFile = "/var/lib/wgautomesh/gossip";
-    settings = {
-      interface = "mesh";
-      lan_discovery = true;
-      peers = [
-        {
-          pubkey = "xw60N9Tu+zsci+lTGs367UdefeUoomyexpXOoDGM+T4=";
-          address = "10.2.2.1";
-          endpoint = "enei.si:23568";
-        }
-        {
-          pubkey = "4Di3gp9vWoaqGdHzeZN9J4JPLPJZGDbo7MqhVzl7FSU=";
-          address = "10.2.2.3";
-          endpoint = "enei.si:23568";
-        }
-      ];
-    };
-  };
-
   powerManagement.enable = true;
   services.logind.settings.Login = {
     HandleLidSwitch = "suspend-then-hibernate";

@@ -84,23 +84,25 @@
         ];
       };
 
-      # Host registry: host name -> home-manager variant.
-      # All hosts are standard NixOS configurations; home-manager is applied
-      # as part of the system generation.
-      hosts = {
-        bc250 = "headless";
-        kista = "gui";
-        l14 = "gui";
-        tablet = "gui";
-        vps = "headless";
-      };
+      keyData = import ./keys/machines.nix { inherit (nixpkgs) lib; };
+      inherit (keyData) machines sshKeysFor;
+
+      # Host registry: host name -> home-manager variant, derived from the
+      # machine/key registry.
+      hosts = nixpkgs.lib.mapAttrs (_: machine: machine.homeVariant) machines;
 
       mkSystem =
         host: homeVariant:
         nixpkgs.lib.nixosSystem {
           inherit system;
           specialArgs = {
-            inherit copyparty nca homeVariant;
+            inherit
+              copyparty
+              machines
+              nca
+              homeVariant
+              sshKeysFor
+              ;
             cominPackage = comin.packages.${system}.comin;
             hostName = host;
             opencode-browse = llm-agents.packages.${system}.opencode-browse;
