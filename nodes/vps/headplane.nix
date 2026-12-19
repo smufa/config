@@ -26,7 +26,7 @@
       oidc = {
         enabled = true;
         issuer = "https://auth.enei.si";
-        client_id = "headscale";
+        client_id = "940f5ac9-043b-47e1-b394-bec72fb58735";
         client_secret_path = config.sops.secrets."headscale/oidc_client_secret".path;
         use_pkce = true;
       };

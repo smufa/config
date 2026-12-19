@@ -59,9 +59,8 @@ in
 
       oidc = {
         issuer = "https://auth.enei.si";
-        # Keep this in sync with the Pocket ID client ID. The same client is
-        # shared with Headplane so the OIDC subject matches between them.
-        client_id = "headscale";
+        # Same Pocket ID client as Headplane so the OIDC subject matches.
+        client_id = "940f5ac9-043b-47e1-b394-bec72fb58735";
         client_secret_path = config.sops.secrets."headscale/oidc_client_secret".path;
         pkce = {
           enabled = true;

@@ -174,22 +174,22 @@ AGENTS.md                  # this file
   (`nodes/vps/headscale.nix`), **Headplane** on `127.0.0.1:3000`
   (`nodes/vps/headplane.nix`), and **Pocket ID** on `127.0.0.1:1411`
   (`nodes/vps/pocket-id.nix`). OIDC issuer is `https://auth.enei.si`; Headscale
-  and Headplane share one Pocket ID client (`client_id = "headscale"`), with
-  callback URLs `https://headscale.enei.si/oidc/callback` and
+  and Headplane share one Pocket ID client (`client_id =
+  "940f5ac9-043b-47e1-b394-bec72fb58735"`), with callback URLs
+  `https://headscale.enei.si/oidc/callback` and
   `https://headplane.enei.si/admin/oidc/callback`. The tailnet ACL is an
   explicit flat allow-all policy. Persist `/var/lib/headscale`,
   `/var/lib/headplane`, `/var/lib/pocket-id`, and `/var/lib/tailscale`.
-- Bootstrap notes for Headscale/Pocket ID/Headplane:
-  - `secrets/headscale.yaml` and `secrets/tailscale/*.yaml` are generated with
-    placeholder values until the first deploy; `api_key`, `oidc_client_secret`,
-    and per-host `authkey` must be replaced after onboarding.
-  - On `vps`, create the Headscale user, pre-auth keys, and Headplane API key
-    with `headscale users create`, `headscale preauthkeys create`, and
-    `headscale apikeys create`; update the sops secrets (admin age key + vps
-    recipient) and re-deploy.
-  - In Pocket ID, create the `headscale` client (or update `client_id` in both
-    `headscale.nix` and `headplane.nix` to the generated ID), add both callback
-    URLs, enable PKCE, and store its client secret in `secrets/headscale.yaml`.
+- Headscale/Pocket ID/Headplane bootstrap is populated in sops:
+  - `secrets/headscale.yaml` holds the Pocket ID OIDC client secret, Headplane
+    cookie secret, and Headplane Headscale API key.
+  - `secrets/tailscale/{kista,tablet,vps}.yaml` hold single-use non-ephemeral
+    pre-auth keys for the `enei` Headscale user.
+  - If state is lost, repeat the bootstrap with `headscale users create`,
+    `headscale preauthkeys create --user <id>`, and
+    `headscale apikeys create`; in Pocket ID recreate the client with both
+    callback URLs, enable PKCE, and update `client_id` in both `headscale.nix`
+    and `headplane.nix` if it changes; then update sops and re-deploy.
 - `modules/common.nix` sets systemd-boot as a `mkDefault`; `vps` disables it and
   `canTouchEfiVariables`.
 - Uses `modulesPath + "/profiles/qemu-guest.nix"` for virtio drivers; openssh with
