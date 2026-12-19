@@ -59,6 +59,7 @@
     1666
     23568
   ];
+
   networking.firewall.allowedUDPPorts = [
     1666
     23568

@@ -75,11 +75,13 @@ nodes/<host>/
   desktop.nix              # (kista) autologin, GNOME excludes, uinput/udev
   audio.nix                # (kista) PipeWire/ALSA 5.1 surround config
   bluetooth.nix            # (kista) Bluetooth adapter enabled as A2DP receiver
-  containers.nix           # (kista) podman + the AliasVault container
+  containers.nix           # (kista) podman
   services.nix             # (kista) sunshine, openssh, caddy
   sops.nix                 # (kista) sops secrets
   disko.nix                # (vps) disko layout (GPT, EF02, /boot, /nix, /persist, tmpfs /)
   impermanence.nix         # (vps) /persist directories/files and nix.gc
+  containers.nix           # (vps) podman + the AliasVault container
+  services.nix             # (vps) Caddy for aliasvault.enei.si + firewall ports
 home/enei/
   default.nix              # username/home/stateVersion + imports programs.nix, dotfiles.nix
   gui.nix                  # desktop variant (imports packages, dconf, vscodium, gnome-shell)
@@ -132,12 +134,8 @@ AGENTS.md                  # this file
   nix-ld. Ollama is commented out in `services.nix` (needs
   `pkgs-unstable.ollama-cuda` when re-enabled). Copyparty/nca modules and
   services are currently commented out.
-- **AliasVault** (`virtualisation.oci-containers.containers.aliasvault`): the
-  all-in-one podman container served at https://aliasvault.enei.si, with Caddy
-  terminating TLS and proxying to `127.0.0.1:8080`. Data lives on
-  `/data/aliasvault`; ports 25/587 are published for private-domain email
-  aliases. Admin password reset after first start:
-  `podman exec -it aliasvault aliasvault reset-admin-password -y`.
+- AliasVault and its Caddy vhost moved to the `vps` host; the old
+  `/data/aliasvault` data on kista is retained as a backup for now.
 - sops secrets here decrypt with the **SSH host key**, not the user's age key.
 - Uses the `cache.nixos-cuda.org` substituter.
 
@@ -160,9 +158,16 @@ AGENTS.md                  # this file
   is a fresh 2 GiB tmpfs on every boot. Disko derives
   `boot.loader.grub.devices` from the `EF02` partition. Do not also set
   `boot.loader.grub.device`.
-- `nodes/vps/impermanence.nix` persists `/home/enei`, `/var/lib/comin`,
-  `/var/lib/nixos`, `/var/lib/NetworkManager`, `/var/log`, `/etc/machine-id`
-  and the SSH host keys under `/persist`; `nix.gc` runs weekly.
+- `nodes/vps/impermanence.nix` persists `/home/enei`, `/var/lib/aliasvault`,
+  `/var/lib/containers`, `/var/lib/caddy`, `/var/lib/comin`, `/var/lib/nixos`,
+  `/var/lib/NetworkManager`, `/var/log`, `/etc/machine-id` and the SSH host keys
+  under `/persist`; `nix.gc` runs weekly.
+- Runs **Caddy** (TLS for `aliasvault.enei.si`, proxying to
+  `127.0.0.1:8080`) and the **AliasVault** all-in-one podman container; firewall
+  opens TCP 25/80/443/587. AliasVault data lives on `/var/lib/aliasvault`
+  (persisted), podman storage on `/var/lib/containers`, Caddy ACME state on
+  `/var/lib/caddy`. rDNS for the IPv4 is `aliasvault.enei.si`. Admin password
+  reset: `podman exec -it aliasvault aliasvault reset-admin-password -y`.
 - `modules/common.nix` sets systemd-boot as a `mkDefault`; `vps` disables it and
   `canTouchEfiVariables`.
 - Uses `modulesPath + "/profiles/qemu-guest.nix"` for virtio drivers; openssh with

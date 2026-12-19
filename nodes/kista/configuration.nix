@@ -64,11 +64,6 @@
     ];
   };
 
-  # Temporary local root access for VPS/AliaVault migration; remove afterwards.
-  users.users.root.openssh.authorizedKeys.keys = [
-    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKB7piUC0mjzZyOjtgL2dZR4p8rCdM0HtsL4s4zx+GgX"
-  ];
-
   # GTX 1070 (Pascal, compute 6.1) — keep CUDA targets in sync with the driver.
   # nixpkgs 26.11 defaults to CUDA 13, which dropped Pascal support; stay on 12.x.
   nixpkgs.config.cudaCapabilities = [ "6.1" ];
