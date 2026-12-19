@@ -33,5 +33,9 @@
     };
   };
 
-  systemd.services.headplane.unitConfig.RequiresMountsFor = "/var/lib/headplane";
+  systemd.services.headplane = {
+    unitConfig.RequiresMountsFor = "/var/lib/headplane";
+    wants = [ "pocket-id.service" ];
+    after = [ "pocket-id.service" ];
+  };
 }

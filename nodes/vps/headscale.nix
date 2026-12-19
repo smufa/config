@@ -75,5 +75,9 @@ in
     };
   };
 
-  systemd.services.headscale.unitConfig.RequiresMountsFor = "/var/lib/headscale";
+  systemd.services.headscale = {
+    unitConfig.RequiresMountsFor = "/var/lib/headscale";
+    wants = [ "pocket-id.service" ];
+    after = [ "pocket-id.service" ];
+  };
 }
