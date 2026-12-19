@@ -28,7 +28,28 @@ let
 
         if [ -n "$source" ]; then
           echo "Starting Bluetooth receiver loopback: $source -> $sink"
-          pw-loopback --capture "$source" --playback "$sink" || true
+
+          pw-loopback \
+            --capture "$source" \
+            --capture-props '{"node.dont-fallback": true}' \
+            --playback "$sink" &
+          loopback_pid=$!
+
+          while kill -0 "$loopback_pid" 2>/dev/null; do
+            if ! pw-dump | jq -e --arg source "$source" '
+              any(.[];
+                .type == "PipeWire:Interface:Node"
+                and (.info.props["node.name"]? // "") == $source
+              )
+            ' >/dev/null; then
+              echo "Bluetooth source disappeared; stopping loopback"
+              kill "$loopback_pid" 2>/dev/null || true
+              break
+            fi
+            sleep 1
+          done
+
+          wait "$loopback_pid" 2>/dev/null || true
           echo "Bluetooth loopback ended; waiting for a source..."
         fi
 
