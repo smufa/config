@@ -49,11 +49,11 @@ in
         magic_dns = true;
         base_domain = "tailnet.enei.si";
         override_local_dns = true;
+        # IPv4-only resolvers: Android clients on IPv4-only networks can fail
+        # all DNS when the advertised IPv6 resolver is unreachable.
         nameservers.global = [
           "1.1.1.1"
           "1.0.0.1"
-          "2606:4700:4700::1111"
-          "2606:4700:4700::1001"
         ];
       };
 
