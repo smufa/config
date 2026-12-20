@@ -81,6 +81,7 @@ nodes/<host>/
   headscale.nix            # (vps) Headscale coordination server + OIDC/ACL settings
   headplane.nix            # (vps) Headplane web UI for Headscale
   pocket-id.nix            # (vps) Pocket ID OIDC provider (auth.enei.si)
+  backup.nix               # (vps) CIFS mount + restic backups to Hetzner Storage Box
   headscale-policy.hujson  # (vps) explicit flat allow-all tailnet policy
 home/enei/
   default.nix              # username/home/stateVersion + imports programs.nix, dotfiles.nix
@@ -96,6 +97,8 @@ home/enei/
 secrets/secrets.yaml       # encrypted secrets (sops)
 secrets/headscale.yaml     # Headplane cookie/API key + OIDC client secret (admin + vps)
 secrets/pocket-id.yaml     # Pocket ID encryption key (admin + vps)
+secrets/storagebox.yaml    # Hetzner Storage Box Samba password (admin + vps)
+secrets/backup.yaml        # restic repository password (admin + vps)
 secrets/tailscale/<host>.yaml  # per-host Headscale pre-auth key (admin + that host)
 .sops.yaml                 # sops recipients + per-file creation rules
 AGENTS.md                  # this file
@@ -180,6 +183,20 @@ AGENTS.md                  # this file
   `https://headplane.enei.si/admin/oidc/callback`. The tailnet ACL is an
   explicit flat allow-all policy. Persist `/var/lib/headscale`,
   `/var/lib/headplane`, `/var/lib/pocket-id`, and `/var/lib/tailscale`.
+- **Backups** (`nodes/vps/backup.nix`): restic snapshots daily at 03:30 to
+  Hetzner Storage Box `//u755766.your-storagebox.de/u755766-sub1`, repository
+  `/mnt/storagebox/vps-restic` (mounted by the backup unit via CIFS using the
+  sops-rendered credentials file). Backs up staged SQLite backups of Headscale,
+  Headplane, and Pocket ID, plus AliasVault data (container stopped during the
+  backup), Caddy state, `/home/enei` (excluding caches), `/var/lib/nixos`,
+  `/etc/ssh` host keys, and comin state. Retention: 7 daily / 4 weekly / 6
+  monthly, with a periodic `restic check`. Restore procedure:
+  1. On a fresh VPS, rebuild enough to get sops and the Storage Box credentials
+     working (or restore manually using the admin age key).
+  2. Mount the Storage Box Samba share and restore with
+     `restic -r /mnt/storagebox/vps-restic restore latest --target /`.
+  3. Restore `/persist/etc/ssh` host keys before relying on sops-nix decryption.
+  4. Restore the service directories and run `nixos-rebuild switch --flake .#vps`.
 - Headscale/Pocket ID/Headplane bootstrap is populated in sops:
   - `secrets/headscale.yaml` holds the Pocket ID OIDC client secret, Headplane
     cookie secret, and Headplane Headscale API key.

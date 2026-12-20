@@ -23,6 +23,7 @@ in
     ./headscale.nix
     ./headplane.nix
     ./pocket-id.nix
+    ./backup.nix
     ../../modules/tailscale.nix
   ];
 

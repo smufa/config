@@ -24,7 +24,7 @@ creation_rules:
           - *tablet
           - *kista-user
           - *vps
-  - path_regex: ^secrets/(headscale|pocket-id|storagebox)\.yaml$
+  - path_regex: ^secrets/(headscale|pocket-id|storagebox|backup)\.yaml$
     key_groups:
       - age:
           - *tablet
