@@ -39,6 +39,20 @@ in
     '';
   };
 
+  fileSystems."/mnt/storagebox" = {
+    device = "//${storageboxHost}/${storageboxShare}";
+    fsType = "cifs";
+    options = [
+      "noauto"
+      "_netdev"
+      "vers=3.0"
+      "iocharset=utf8"
+      "file_mode=0600"
+      "dir_mode=0700"
+      "credentials=${config.sops.templates."storagebox-credentials".path}"
+    ];
+  };
+
   services.restic.backups.vps = {
     repository = "/mnt/storagebox/vps-restic";
     passwordFile = config.sops.secrets."backup/restic_password".path;
@@ -89,22 +103,18 @@ in
 
       # Pause AliasVault so its data directory is quiescent during the copy.
       ${pkgs.systemd}/bin/systemctl stop podman-aliasvault.service
-
-      ${pkgs.coreutils}/bin/mkdir -p /mnt/storagebox
-      ${lib.getBin pkgs.cifs-utils}/bin/mount.cifs //${storageboxHost}/${storageboxShare} /mnt/storagebox \
-        -o "vers=3.0,iocharset=utf8,file_mode=0600,dir_mode=0700,credentials=/run/secrets/rendered/storagebox-credentials"
       ${pkgs.coreutils}/bin/mkdir -p /mnt/storagebox/vps-restic
     '';
 
     backupCleanupCommand = ''
       ${pkgs.systemd}/bin/systemctl start podman-aliasvault.service || true
       ${pkgs.coreutils}/bin/rm -rf ${stagingDir}
-      ${pkgs.util-linux}/bin/umount /mnt/storagebox || true
     '';
   };
 
   systemd.services.restic-backups-vps = {
     after = [ "sops-install-secrets.service" ];
+    unitConfig.RequiresMountsFor = "/mnt/storagebox";
   };
 
   systemd.timers.restic-backups-vps = {
