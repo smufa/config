@@ -91,7 +91,7 @@ in
       ${pkgs.systemd}/bin/systemctl stop podman-aliasvault.service
 
       ${pkgs.coreutils}/bin/mkdir -p /mnt/storagebox
-      ${pkgs.cifs-utils}/bin/mount.cifs //${storageboxHost}/${storageboxShare} /mnt/storagebox \
+      ${lib.getBin pkgs.cifs-utils}/bin/mount.cifs //${storageboxHost}/${storageboxShare} /mnt/storagebox \
         -o "vers=3.0,iocharset=utf8,file_mode=0600,dir_mode=0700,credentials=/run/secrets/rendered/storagebox-credentials"
       ${pkgs.coreutils}/bin/mkdir -p /mnt/storagebox/vps-restic
     '';
