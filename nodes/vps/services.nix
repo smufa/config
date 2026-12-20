@@ -13,6 +13,7 @@
         reverse_proxy 127.0.0.1:8081
       '';
       "headplane.enei.si".extraConfig = ''
+        redir / /admin/ 302
         reverse_proxy 127.0.0.1:3000
       '';
       "auth.enei.si".extraConfig = ''
