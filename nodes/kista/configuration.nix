@@ -7,7 +7,6 @@
   machines,
   pkgs,
   copyparty,
-  nca,
   sshKeysFor,
   ...
 }:
@@ -28,9 +27,6 @@
     ../../modules/tailscale.nix
     # services.copyparty lives in the copyparty flake, not nixpkgs.
     # copyparty.nixosModules.default
-    # services.nca-playground (the Growing-NCA playground static site) lives in
-    # the nca flake; served at https://nca.enei.si (see services.nix).
-    nca.nixosModules.playground
   ];
 
   fileSystems."/data" = {

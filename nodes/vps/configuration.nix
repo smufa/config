@@ -4,6 +4,7 @@
 {
   machines,
   modulesPath,
+  nca,
   sshKeysFor,
   ...
 }:
@@ -26,6 +27,9 @@ in
     ./scratchpad.nix
     ./backup.nix
     ./forgejo.nix
+    # services.nca-playground (the Growing-NCA playground static site) lives in
+    # the nca flake; served at https://nca.enei.si (see services.nix).
+    nca.nixosModules.playground
     ../../modules/tailscale.nix
   ];
 

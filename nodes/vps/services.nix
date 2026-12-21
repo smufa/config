@@ -1,6 +1,17 @@
 { scratchpad, ... }:
 
 {
+  # nca — the Growing-NCA playground: a static site (frontend + baked-in ONNX
+  # models) built by the nca flake and served by its hardened systemd unit.
+  # Module/options: https://github.com/smufa/nca/blob/main/docs/DEPLOY.md
+  # Binds loopback only; Caddy terminates TLS at https://nca.enei.si below.
+  # Port 8090 (8080 is taken by AliasVault).
+  services.nca-playground = {
+    enable = true;
+    host = "127.0.0.1";
+    port = 8090;
+  };
+
   services.caddy = {
     enable = true;
     virtualHosts = {
@@ -41,6 +52,9 @@
       '';
       "git.enei.si".extraConfig = ''
         reverse_proxy 127.0.0.1:3003
+      '';
+      "nca.enei.si".extraConfig = ''
+        reverse_proxy 127.0.0.1:8090
       '';
     };
   };

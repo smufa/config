@@ -16,7 +16,7 @@ pull-based GitOps deployment.
 | `nix-index-database` | — | `nix-locate` / `comma` support (follows `nixpkgs`) |
 | `copyparty` | `9001/copyparty` | Ships the in-tree `services.copyparty` module (currently commented out in kista services; follows `nixpkgs`) |
 | `sops-nix` | `Mic92/sops-nix` | Secrets module (follows `nixpkgs`) |
-| `nca` | `smufa/nca` | Growing-NCA playground (static site) + `services.nca-playground` module, enabled on kista (follows `nixpkgs`) |
+| `nca` | `smufa/nca` | Growing-NCA playground (static site) + `services.nca-playground` module, enabled on vps (follows `nixpkgs`) |
 | `comin` | `nlewo/comin` | Pull-based GitOps deployment service (follows `nixpkgs`) |
 | `disko` | `nix-community/disko` | Declarative disk layout for the `vps` host (follows `nixpkgs`) |
 | `impermanence` | `nix-community/impermanence` | tmpfs-root persistence for the `vps` host (follows `nixpkgs`) |
@@ -76,13 +76,13 @@ nodes/<host>/
   audio.nix                # (kista) PipeWire/ALSA 5.1 surround config
   bluetooth.nix            # (kista) Bluetooth adapter enabled as A2DP receiver
   containers.nix           # (kista) podman + Docker-compatible socket for Forgejo runner
-  services.nix             # (kista) sunshine, openssh, caddy, nca-playground
+  services.nix             # (kista) sunshine, openssh, caddy
   sops.nix                 # (kista) sops secrets
   forgejo-runner.nix       # (kista) Forgejo Actions runner for git.enei.si
   disko.nix                # (vps) disko layout (GPT, EF02, /boot, /nix, /persist, tmpfs /)
   impermanence.nix         # (vps) /persist directories/files and nix.gc
   containers.nix           # (vps) podman + the AliasVault container
-  services.nix             # (vps) Caddy vhosts (aliasvault/headscale/headplane/auth/git/scratchpad) + firewall
+  services.nix             # (vps) Caddy vhosts (aliasvault/headscale/headplane/auth/git/nca/scratchpad) + nca-playground + firewall
   sops.nix                 # (vps) sops-nix using the persistent SSH host key
   headscale.nix            # (vps) Headscale coordination server + OIDC/ACL settings
   headplane.nix            # (vps) Headplane web UI for Headscale
@@ -155,8 +155,7 @@ AGENTS.md                  # this file
   production drivers (595.x) dropped Pascal, so keep it on the 580 LTSB branch.
   `cudaCapabilities = ["6.1"]` is set accordingly; nixpkgs 26.11 defaults to
   CUDA 13 which dropped Pascal, so kista overlays `cudaPackages_12_9`.
-- Services: sunshine (CUDA build), caddy (reverse proxy), nca-playground
-  (`https://nca.enei.si`, loopback `127.0.0.1:8090`), openssh, podman,
+- Services: sunshine (CUDA build), caddy (reverse proxy), openssh, podman,
   nix-ld, Forgejo Actions runner. Ollama is commented out in `services.nix`
   (needs `pkgs-unstable.ollama-cuda` when re-enabled). Copyparty is currently
   commented out.
@@ -198,12 +197,16 @@ AGENTS.md                  # this file
   `/var/lib/forgejo`, `/var/lib/nixos`, `/var/lib/NetworkManager`, `/var/log`,
   `/etc/machine-id` and the SSH host keys under `/persist`; `nix.gc` runs weekly.
 - Runs **Caddy** (TLS for `aliasvault.enei.si`, `headscale.enei.si`,
-  `headplane.enei.si`, `auth.enei.si`, and `git.enei.si`) and the **AliasVault**
-  all-in-one podman container; firewall opens TCP 25/80/443/587. AliasVault
-  data lives on `/var/lib/aliasvault` (persisted), podman storage on
-  `/var/lib/containers`, Caddy ACME state on `/var/lib/caddy`. rDNS for the IPv4
-  is `aliasvault.enei.si`. Admin password reset:
+  `headplane.enei.si`, `auth.enei.si`, `git.enei.si`, `nca.enei.si`, and
+  `scratchpad.enei.si`) and the **AliasVault** all-in-one podman container;
+  firewall opens TCP 25/80/443/587. AliasVault data lives on
+  `/var/lib/aliasvault` (persisted), podman storage on `/var/lib/containers`,
+  Caddy ACME state on `/var/lib/caddy`. rDNS for the IPv4 is
+  `aliasvault.enei.si`. Admin password reset:
   `podman exec -it aliasvault aliasvault reset-admin-password -y`.
+- **NCA playground** (`nca.enei.si`, `services.nca-playground` in
+  `nodes/vps/services.nix`): static Growing-NCA playground built by the `nca`
+  flake, served on loopback `127.0.0.1:8090` behind Caddy. No persistent state.
 - **Forgejo** (`git.enei.si`, `nodes/vps/forgejo.nix`): runs as the system
   `git` user on loopback `127.0.0.1:3003` with SQLite under
   `/var/lib/forgejo` (persisted), LFS enabled, dumps at 03:00, and system
