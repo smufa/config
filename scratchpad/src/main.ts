@@ -57,6 +57,26 @@ interface HighlightSpan {
   confidence?: number;
 }
 
+interface AwarenessState {
+  clientId: number;
+  user?: unknown;
+  pointer?: unknown;
+}
+
+interface RemotePointer {
+  anchor: number;
+  nonce: unknown;
+  name: string;
+  color: string;
+  element: HTMLDivElement;
+  label: HTMLSpanElement;
+  idleTimer: number | undefined;
+  removeTimer: number | undefined;
+}
+
+const POINTER_UPDATE_INTERVAL_MS = 40;
+const POINTER_IDLE_MS = 3000;
+
 const highlightEffect = StateEffect.define<DecorationSet>();
 const highlightField = StateField.define<DecorationSet>({
   create: () => Decoration.none,
@@ -181,6 +201,8 @@ function safeColor(value: unknown) {
 const identity = loadIdentity();
 
 const peersEl = element("peers");
+const workspaceEl = element("workspace");
+const pointerLayerEl = element("remote-pointers");
 const identityButton = element<HTMLButtonElement>("identity");
 const statusEl = element("status");
 const statusText = element("status-text");
@@ -428,9 +450,7 @@ function startPeerBaseline() {
   }
 }
 
-function handleAwarenessChange(
-  states: Array<{ clientId: number; user?: unknown }>,
-) {
+function handleAwarenessChange(states: AwarenessState[]) {
   const localId = awareness?.clientID;
   const remote = states.filter(
     (state) => state.clientId !== localId && state.user,
@@ -449,10 +469,235 @@ function handleAwarenessChange(
     if (joined) playJoinSound();
   }
 
+  updateRemotePointers(states);
   renderPeers(states);
 }
 
-function renderPeers(states: Array<{ clientId: number; user?: unknown }>) {
+const remotePointers = new Map<number, RemotePointer>();
+let pointerLayerFrame = 0;
+let localPointerNonce = 0;
+let localPointerActive = false;
+let pendingPointer: { x: number; y: number } | null = null;
+let pointerSendTimer: number | undefined;
+let localPointerIdleTimer: number | undefined;
+let lastPointerSentAt = 0;
+
+function readRemotePointer(state: AwarenessState) {
+  if (!state.pointer || typeof state.pointer !== "object") return null;
+  const pointer = state.pointer as { anchor?: unknown; nonce?: unknown };
+  if (
+    typeof pointer.anchor !== "number" ||
+    !Number.isFinite(pointer.anchor) ||
+    pointer.anchor < 0
+  ) {
+    return null;
+  }
+  return { anchor: Math.floor(pointer.anchor), nonce: pointer.nonce };
+}
+
+function remotePointerIdentity(state: AwarenessState) {
+  const user = state.user as { name?: unknown; color?: unknown } | undefined;
+  return {
+    name:
+      typeof user?.name === "string" && user.name
+        ? user.name.slice(0, 32)
+        : "guest",
+    color: safeColor(user?.color),
+  };
+}
+
+function createRemotePointerElement(name: string, color: string) {
+  const element = document.createElement("div");
+  element.className = "remote-pointer is-offscreen";
+  element.style.setProperty("--pointer-color", color);
+
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 18 22");
+  svg.setAttribute("class", "remote-pointer-arrow");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute(
+    "d",
+    "M2 2 L2 17 L6.4 13.1 L9.1 19.6 L11.7 18.4 L8.9 12 L14.4 12 Z",
+  );
+  svg.append(path);
+
+  const label = document.createElement("span");
+  label.className = "remote-pointer-label";
+  label.textContent = name;
+
+  element.append(svg, label);
+  return { element, label };
+}
+
+function armRemotePointerIdle(entry: RemotePointer) {
+  if (entry.idleTimer !== undefined) {
+    window.clearTimeout(entry.idleTimer);
+  }
+  entry.idleTimer = window.setTimeout(() => {
+    entry.idleTimer = undefined;
+    entry.element.classList.add("is-idle");
+  }, POINTER_IDLE_MS);
+}
+
+function fadeOutRemotePointer(clientId: number) {
+  const entry = remotePointers.get(clientId);
+  if (!entry || entry.removeTimer !== undefined) return;
+  if (entry.idleTimer !== undefined) {
+    window.clearTimeout(entry.idleTimer);
+    entry.idleTimer = undefined;
+  }
+  entry.element.classList.add("is-idle");
+  entry.removeTimer = window.setTimeout(() => {
+    if (remotePointers.get(clientId) === entry) {
+      entry.element.remove();
+      remotePointers.delete(clientId);
+    }
+  }, 220);
+}
+
+function cancelRemotePointerRemoval(entry: RemotePointer) {
+  if (entry.removeTimer !== undefined) {
+    window.clearTimeout(entry.removeTimer);
+    entry.removeTimer = undefined;
+  }
+}
+
+function updateRemotePointerMeta(entry: RemotePointer, name: string, color: string) {
+  if (entry.name === name && entry.color === color) return;
+  entry.name = name;
+  entry.color = color;
+  entry.label.textContent = name;
+  entry.element.style.setProperty("--pointer-color", color);
+}
+
+function updateRemotePointers(states: AwarenessState[]) {
+  const localId = awareness?.clientID;
+  const present = new Set<number>();
+
+  for (const state of states) {
+    if (state.clientId === localId) continue;
+    const pointer = readRemotePointer(state);
+    if (!pointer) continue;
+
+    present.add(state.clientId);
+    const { name, color } = remotePointerIdentity(state);
+    let entry = remotePointers.get(state.clientId);
+
+    if (!entry) {
+      const { element, label } = createRemotePointerElement(name, color);
+      pointerLayerEl.append(element);
+      entry = {
+        anchor: pointer.anchor,
+        nonce: pointer.nonce,
+        name,
+        color,
+        element,
+        label,
+        idleTimer: undefined,
+        removeTimer: undefined,
+      };
+      remotePointers.set(state.clientId, entry);
+      armRemotePointerIdle(entry);
+    } else {
+      cancelRemotePointerRemoval(entry);
+      if (entry.anchor !== pointer.anchor || entry.nonce !== pointer.nonce) {
+        entry.anchor = pointer.anchor;
+        entry.nonce = pointer.nonce;
+        entry.element.classList.remove("is-idle");
+        armRemotePointerIdle(entry);
+      }
+    }
+    updateRemotePointerMeta(entry, name, color);
+  }
+
+  for (const clientId of remotePointers.keys()) {
+    if (!present.has(clientId)) fadeOutRemotePointer(clientId);
+  }
+  scheduleRemotePointerPositions();
+}
+
+function positionRemotePointer(entry: RemotePointer) {
+  if (!view) return;
+  const anchor = Math.max(0, Math.min(entry.anchor, view.state.doc.length));
+  const coords = view.coordsAtPos(anchor);
+  if (!coords) {
+    entry.element.classList.add("is-offscreen");
+    return;
+  }
+  const workspaceRect = workspaceEl.getBoundingClientRect();
+  const x = coords.left - workspaceRect.left;
+  const y = (coords.top + coords.bottom) / 2 - workspaceRect.top;
+
+  if (x < 0 || y < 0 || x > workspaceRect.width || y > workspaceRect.height) {
+    entry.element.classList.add("is-offscreen");
+    return;
+  }
+
+  entry.element.classList.remove("is-offscreen");
+  entry.element.style.transform = `translate(${Math.round(x) - 2}px, ${Math.round(y) - 2}px)`;
+}
+
+function scheduleRemotePointerPositions() {
+  if (pointerLayerFrame !== 0) return;
+  pointerLayerFrame = requestAnimationFrame(() => {
+    pointerLayerFrame = 0;
+    for (const entry of remotePointers.values()) positionRemotePointer(entry);
+  });
+}
+
+function clearLocalPointer() {
+  if (pointerSendTimer !== undefined) {
+    window.clearTimeout(pointerSendTimer);
+    pointerSendTimer = undefined;
+  }
+  if (localPointerIdleTimer !== undefined) {
+    window.clearTimeout(localPointerIdleTimer);
+    localPointerIdleTimer = undefined;
+  }
+  pendingPointer = null;
+  if (!localPointerActive) return;
+  localPointerActive = false;
+  provider?.setAwarenessField("pointer", null);
+}
+
+function flushLocalPointer() {
+  if (!view || !pendingPointer) return;
+  const coords = pendingPointer;
+  pendingPointer = null;
+  const anchor = view.posAtCoords({ x: coords.x, y: coords.y });
+  if (anchor === null) return;
+
+  lastPointerSentAt = performance.now();
+  localPointerActive = true;
+  localPointerNonce += 1;
+  provider?.setAwarenessField("pointer", {
+    anchor,
+    nonce: localPointerNonce,
+  });
+
+  if (localPointerIdleTimer !== undefined) {
+    window.clearTimeout(localPointerIdleTimer);
+  }
+  localPointerIdleTimer = window.setTimeout(clearLocalPointer, POINTER_IDLE_MS);
+}
+
+function handleLocalPointerMove(event: PointerEvent) {
+  if (event.pointerType !== "mouse") return;
+  pendingPointer = { x: event.clientX, y: event.clientY };
+
+  const elapsed = performance.now() - lastPointerSentAt;
+  if (elapsed >= POINTER_UPDATE_INTERVAL_MS) {
+    flushLocalPointer();
+  } else if (pointerSendTimer === undefined) {
+    pointerSendTimer = window.setTimeout(() => {
+      pointerSendTimer = undefined;
+      flushLocalPointer();
+    }, POINTER_UPDATE_INTERVAL_MS - elapsed);
+  }
+}
+
+function renderPeers(states: AwarenessState[]) {
   if (!awareness) return;
   const others = states.filter(
     (state) => state.clientId !== awareness.clientID && state.user,
@@ -587,6 +832,9 @@ view = new EditorView({
       highlightField,
       EditorView.updateListener.of((update) => {
         if (update.docChanged) scheduleHighlight(update.view);
+        if (update.docChanged || update.geometryChanged) {
+          scheduleRemotePointerPositions();
+        }
       }),
       EditorView.theme({
         "&": {
@@ -634,5 +882,17 @@ ytext.observe(scheduleStats);
 refreshStats();
 renderStatus();
 scheduleHighlight(view);
+scheduleRemotePointerPositions();
+
+view.contentDOM.addEventListener("pointermove", handleLocalPointerMove);
+view.contentDOM.addEventListener("pointerleave", clearLocalPointer);
+view.scrollDOM.addEventListener("scroll", scheduleRemotePointerPositions, {
+  passive: true,
+});
+window.addEventListener("blur", clearLocalPointer);
+window.addEventListener("resize", scheduleRemotePointerPositions, {
+  passive: true,
+});
+new ResizeObserver(scheduleRemotePointerPositions).observe(workspaceEl);
 
 if (provider.isSynced) activate();
