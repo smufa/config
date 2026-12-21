@@ -332,7 +332,7 @@ view = new EditorView({
         },
         ".cm-scroller": {
           fontFamily: "var(--font-mono)",
-          lineHeight: "1.7",
+          lineHeight: "1.45",
           overflow: "auto",
         },
         ".cm-content": {
