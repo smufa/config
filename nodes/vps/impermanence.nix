@@ -39,6 +39,13 @@
         group = "pocket-id";
         mode = "0750";
       }
+      # Scratchpad current Yjs state and daily plain-text snapshots.
+      {
+        directory = "/var/lib/scratchpad";
+        user = "scratchpad";
+        group = "scratchpad";
+        mode = "0750";
+      }
       # Tailscale node identity/state for vps itself.
       "/var/lib/tailscale"
       # Caddy ACME account key and TLS certificates.

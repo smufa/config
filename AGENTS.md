@@ -26,6 +26,9 @@ pull-based GitOps deployment.
 
 - `formatter` — `nixfmt`.
 - `nixosConfigurations` — `bc250`, `kista`, `l14`, `tablet`, `vps`.
+- `packages.<system>.scratchpad` — the anonymous collaborative scratchpad
+  (application source under `scratchpad/`, Nix derivation under
+  `packages/scratchpad/`).
 - There are **no standalone `homeConfigurations`**: home-manager is applied as
   part of each NixOS system generation.
 
@@ -82,7 +85,15 @@ nodes/<host>/
   headplane.nix            # (vps) Headplane web UI for Headscale
   pocket-id.nix            # (vps) Pocket ID OIDC provider (auth.enei.si)
   backup.nix               # (vps) CIFS mount + restic backups to Hetzner Storage Box
+  scratchpad.nix           # (vps) public collaborative scratchpad services/timer
   headscale-policy.hujson  # (vps) explicit flat allow-all tailnet policy
+packages/
+  scratchpad/default.nix   # buildNpmPackage derivation for the scratchpad app
+scratchpad/                # Vite/CodeMirror/Yjs frontend + Hocuspocus server
+  src/                     # browser app (plain-text editor, presence, 1 MiB limit UI)
+  server/index.ts          # Yjs sync, persistence, 1 MiB server limit, restore CLI
+  scripts/snapshot.sh      # daily plain-text snapshot with 30-day retention
+  shared/limits.ts         # document name, text field, 1 MiB limit
 home/enei/
   default.nix              # username/home/stateVersion + imports programs.nix, dotfiles.nix
   gui.nix                  # desktop variant (imports packages, dconf, vscodium, gnome-shell)
@@ -183,6 +194,16 @@ AGENTS.md                  # this file
   `https://headplane.enei.si/admin/oidc/callback`. The tailnet ACL is an
   explicit flat allow-all policy. Persist `/var/lib/headscale`,
   `/var/lib/headplane`, `/var/lib/pocket-id`, and `/var/lib/tailscale`.
+- **Scratchpad** (`scratchpad.enei.si`, `nodes/vps/scratchpad.nix`): anonymous
+  single shared plain-text pad with no accounts. Caddy serves the static
+  CodeMirror/Yjs frontend and proxies `/collab` to the loopback Hocuspocus
+  server on `127.0.0.1:8091`. Anyone with the URL can edit. The server enforces a
+  1 MiB UTF-8 text limit, stores the current Yjs state plus a plain-text mirror
+  in `/var/lib/scratchpad`, and saves a dated plain-text snapshot daily at 03:00
+  (30 kept) before the restic backup. Restore with
+  `sudo scratchpad-restore YYYY-MM-DD`; snapshots live in
+  `/persist/var/lib/scratchpad/snapshots`. No PocketBase, Pocket ID, or sops
+  secrets are involved.
 - **Backups** (`nodes/vps/backup.nix`): restic snapshots daily at 03:30 to
   Hetzner Storage Box `//u755766.your-storagebox.de/u755766-sub1`, repository
   `/mnt/storagebox/vps-restic` (mounted by the backup unit via CIFS using the

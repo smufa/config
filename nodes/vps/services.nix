@@ -1,11 +1,19 @@
-{
-  ...
-}:
+{ scratchpad, ... }:
 
 {
   services.caddy = {
     enable = true;
     virtualHosts = {
+      "scratchpad.enei.si".extraConfig = ''
+        handle /collab* {
+          reverse_proxy 127.0.0.1:8091
+        }
+        handle {
+          root * ${scratchpad}/share/scratchpad/web
+          try_files {path} /index.html
+          file_server
+        }
+      '';
       "aliasvault.enei.si".extraConfig = ''
         reverse_proxy 127.0.0.1:8080
       '';

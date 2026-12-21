@@ -1,0 +1,258 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f7f5ef;
+  --surface: #fffdf8;
+  --text: #20231f;
+  --muted: #6d7268;
+  --line: #dedbd0;
+  --accent: #356b4f;
+  --accent-soft: #e5efe8;
+  --selection: rgba(53, 107, 79, 0.2);
+  --warn-bg: #fff3d6;
+  --warn-text: #6b4a08;
+  --warn-line: #ebd39b;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161815;
+    --surface: #1d201c;
+    --text: #e9ebe4;
+    --muted: #9ca295;
+    --line: #30352e;
+    --accent: #8ec6a4;
+    --accent-soft: #26352b;
+    --selection: rgba(142, 198, 164, 0.24);
+    --warn-bg: #3a2e14;
+    --warn-text: #f0d695;
+    --warn-line: #5d4a20;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family:
+    ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  padding: 8px 18px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.brand-mark {
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  background:
+    linear-gradient(var(--surface), var(--surface)) 4px 4px / 8px 1.5px
+      no-repeat,
+    linear-gradient(var(--surface), var(--surface)) 4px 7px / 8px 1.5px
+      no-repeat,
+    linear-gradient(var(--surface), var(--surface)) 4px 10px / 5px 1.5px
+      no-repeat,
+    var(--accent);
+}
+
+.bar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.peers {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.peer,
+.peer-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 150px;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.peer-dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.identity {
+  max-width: 190px;
+  padding: 5px 9px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.identity:hover {
+  border-color: var(--line);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.status[data-state="connected"] .status-dot {
+  background: var(--accent);
+}
+
+.status[data-state="disconnected"] .status-dot {
+  background: #c07820;
+}
+
+.banner {
+  padding: 9px 18px;
+  background: var(--warn-bg);
+  border-bottom: 1px solid var(--warn-line);
+  color: var(--warn-text);
+  font-size: 13px;
+  text-align: center;
+}
+
+.workspace {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+#editor {
+  height: 100%;
+}
+
+.loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 32px;
+  padding: 6px 18px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.counter {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.counter.warn {
+  color: var(--warn-text);
+  font-weight: 600;
+}
+
+@media (max-width: 720px) {
+  .bar {
+    padding: 8px 12px;
+  }
+
+  .peers {
+    display: none;
+  }
+
+  .identity {
+    max-width: 120px;
+  }
+
+  .foot {
+    padding: 6px 12px;
+  }
+
+  .foot > span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .cm-line {
+    padding: 0 16px !important;
+  }
+}

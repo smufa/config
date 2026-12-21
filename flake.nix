@@ -87,6 +87,8 @@
       keyData = import ./keys/machines.nix { inherit (nixpkgs) lib; };
       inherit (keyData) machines sshKeysFor;
 
+      scratchpad = nixpkgs.legacyPackages.${system}.callPackage ./packages/scratchpad { };
+
       # Host registry: host name -> home-manager variant, derived from the
       # machine/key registry.
       hosts = nixpkgs.lib.mapAttrs (_: machine: machine.homeVariant) machines;
@@ -101,6 +103,7 @@
               machines
               nca
               homeVariant
+              scratchpad
               sshKeysFor
               ;
             cominPackage = comin.packages.${system}.comin;
@@ -126,6 +129,10 @@
     in
     {
       formatter.${system} = nixpkgs.legacyPackages.${system}.nixfmt;
+
+      packages.${system} = {
+        inherit scratchpad;
+      };
 
       nixosConfigurations = nixpkgs.lib.mapAttrs mkSystem hosts;
     };

@@ -63,6 +63,7 @@ in
       stagingDir
       "/persist/var/lib/aliasvault"
       "/persist/var/lib/caddy"
+      "/persist/var/lib/scratchpad"
       "/persist/home/enei"
       "/persist/var/lib/nixos"
       "/persist/etc/ssh"
