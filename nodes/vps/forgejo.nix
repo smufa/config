@@ -9,7 +9,9 @@ let
   cfg = config.services.forgejo;
   # "admin" is a reserved username in Forgejo; use a distinct break-glass account.
   adminUsername = "forgejo-admin";
-  adminEmail = "enei.sluga@gmail.com";
+  # Keep the local break-glass admin distinct from the PocketID identity
+  # (which shares enei.sluga@gmail.com) so OIDC never links to it.
+  adminEmail = "forgejo-admin@enei.si";
   oidcName = "PocketID";
   oidcDiscoveryUrl = "https://auth.enei.si/.well-known/openid-configuration";
 
@@ -57,6 +59,19 @@ let
           --password "$admin_password" \
           --must-change-password=false
       fi
+
+      admin_id="$(sqlite3 "${cfg.database.path}" "SELECT id FROM user WHERE lower_name='${adminUsername}' LIMIT 1;")"
+      sqlite3 "${cfg.database.path}" <<SQL
+        BEGIN;
+        UPDATE user
+          SET email='${adminEmail}', avatar_email='${adminEmail}'
+          WHERE id=''${admin_id};
+        UPDATE email_address
+          SET email='${adminEmail}', lower_email=lower('${adminEmail}')
+          WHERE uid=''${admin_id};
+        DELETE FROM external_login_user WHERE user_id=''${admin_id};
+        COMMIT;
+      SQL
 
       if [ "$oidc_client_id" = "REPLACE_WITH_POCKETID_CLIENT_ID" ] || [ "$oidc_client_secret" = "REPLACE_WITH_POCKETID_CLIENT_SECRET" ]; then
         echo "PocketID OIDC client is still a placeholder; skipping authentication source setup."
@@ -151,9 +166,10 @@ in
       };
       oauth2_client = {
         ENABLE_AUTO_REGISTRATION = true;
-        # PocketID login uses the same email as the local break-glass admin;
-        # link it automatically instead of showing the local login page.
-        ACCOUNT_LINKING = "auto";
+        # Never link a PocketID login to the local break-glass admin.
+        # New PocketID users register as separate Forgejo accounts.
+        ACCOUNT_LINKING = "disabled";
+        USERNAME = "preferred_username";
       };
     };
   };
