@@ -204,6 +204,13 @@ in
       UMask = "0027";
       WorkingDirectory = cfg.stateDir;
       ExecStart = lib.getExe forgejoBootstrap;
+      # Forgejo caches authentication sources in memory. Restart it after the
+      # bootstrap updates the DB so OIDC client changes take effect.
+      ExecStartPost = [
+        "+${pkgs.systemd}/bin/systemctl"
+        "try-restart"
+        "forgejo.service"
+      ];
     };
   };
 }
