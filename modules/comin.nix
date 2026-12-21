@@ -6,19 +6,19 @@
 }:
 
 {
-  # Comin polls this GitHub repository and deploys
+  # Comin polls this Forgejo repository and deploys
   # nixosConfigurations.${networking.hostName} (main -> switch,
   # testing-<hostname> -> test).
   #
-  # For a private repository, add a fine-grained GitHub PAT with read-only
-  # Contents access as a sops secret and set:
-  #   auth.access_token_path = config.sops.secrets."github/comin-token".path;
+  # For a private repository, add a Forgejo access token with read-only
+  # repository access as a sops secret and set:
+  #   auth.access_token_path = config.sops.secrets."forgejo/comin-token".path;
   services.comin = {
     enable = true;
     remotes = [
       {
         name = "origin";
-        url = "https://github.com/smufa/config.git";
+        url = "https://git.enei.si/enei/config.git";
         # Fail a stalled fetch quickly (default is 300s) so a queued fetch
         # from the network dispatcher hook below runs soon after reconnect.
         timeout = 20;
