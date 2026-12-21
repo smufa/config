@@ -46,6 +46,13 @@
         group = "scratchpad";
         mode = "0750";
       }
+      # Forgejo database, repositories, LFS, secrets, dumps and SSH keys.
+      {
+        directory = "/var/lib/forgejo";
+        user = "git";
+        group = "git";
+        mode = "0750";
+      }
       # Tailscale node identity/state for vps itself.
       "/var/lib/tailscale"
       # Caddy ACME account key and TLS certificates.

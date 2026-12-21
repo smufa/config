@@ -63,6 +63,7 @@ in
       stagingDir
       "/persist/var/lib/aliasvault"
       "/persist/var/lib/caddy"
+      "/persist/var/lib/forgejo"
       "/persist/var/lib/scratchpad"
       "/persist/home/enei"
       "/persist/var/lib/nixos"
@@ -73,6 +74,10 @@ in
     exclude = [
       "/persist/home/enei/.cache"
       "/persist/home/enei/.local/share/Trash"
+      # Forgejo's live SQLite DB is staged consistently in backupPrepareCommand.
+      "/persist/var/lib/forgejo/data/forgejo.db"
+      "/persist/var/lib/forgejo/data/forgejo.db-shm"
+      "/persist/var/lib/forgejo/data/forgejo.db-wal"
     ];
 
     timerConfig = {
@@ -101,6 +106,10 @@ in
         ".backup '${stagingDir}/headplane.sqlite'"
       ${pkgs.sqlite}/bin/sqlite3 /persist/var/lib/pocket-id/data/pocket-id.db \
         ".backup '${stagingDir}/pocket-id.sqlite'"
+      if [ -f /persist/var/lib/forgejo/data/forgejo.db ]; then
+        ${pkgs.sqlite}/bin/sqlite3 /persist/var/lib/forgejo/data/forgejo.db \
+          ".backup '${stagingDir}/forgejo.sqlite'"
+      fi
 
       # Pause AliasVault so its data directory is quiescent during the copy.
       ${pkgs.systemd}/bin/systemctl stop podman-aliasvault.service

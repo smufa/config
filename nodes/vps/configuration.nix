@@ -25,6 +25,7 @@ in
     ./pocket-id.nix
     ./scratchpad.nix
     ./backup.nix
+    ./forgejo.nix
     ../../modules/tailscale.nix
   ];
 

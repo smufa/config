@@ -1,0 +1,168 @@
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+
+let
+  cfg = config.services.forgejo;
+  adminUsername = "admin";
+  adminEmail = "enei.sluga@gmail.com";
+  oidcName = "PocketID";
+  oidcDiscoveryUrl = "https://auth.enei.si/.well-known/openid-configuration";
+
+  forgejoBootstrap = pkgs.writeShellApplication {
+    name = "forgejo-bootstrap";
+    runtimeInputs = [
+      cfg.package
+      pkgs.coreutils
+      pkgs.sqlite
+    ];
+    text = ''
+      set -euo pipefail
+      export HOME="${cfg.stateDir}"
+      export FORGEJO_WORK_DIR="${cfg.stateDir}"
+      export FORGEJO_CUSTOM="${cfg.customDir}"
+
+      admin_password="$(cat "${config.sops.secrets."forgejo/admin_password".path}")"
+      oidc_client_id="$(cat "${config.sops.secrets."forgejo/oidc_client_id".path}")"
+      oidc_client_secret="$(cat "${config.sops.secrets."forgejo/oidc_client_secret".path}")"
+
+      if [ "$(sqlite3 "${cfg.database.path}" "SELECT 1 FROM user WHERE lower_name='${adminUsername}' LIMIT 1;")" != "1" ]; then
+        forgejo admin user create \
+          --username "${adminUsername}" \
+          --email "${adminEmail}" \
+          --password "$admin_password" \
+          --admin \
+          --must-change-password=false
+      else
+        forgejo admin user change-password \
+          --username "${adminUsername}" \
+          --password "$admin_password" \
+          --must-change-password=false
+      fi
+
+      if [ "$oidc_client_id" = "REPLACE_WITH_POCKETID_CLIENT_ID" ] || [ "$oidc_client_secret" = "REPLACE_WITH_POCKETID_CLIENT_SECRET" ]; then
+        echo "PocketID OIDC client is still a placeholder; skipping authentication source setup."
+        exit 0
+      fi
+
+      auth_id="$(sqlite3 "${cfg.database.path}" "SELECT id FROM login_source WHERE name='${oidcName}' ORDER BY id LIMIT 1;")"
+      auth_args=(
+        --name "${oidcName}"
+        --provider openidConnect
+        --key "$oidc_client_id"
+        --secret "$oidc_client_secret"
+        --auto-discover-url "${oidcDiscoveryUrl}"
+        --skip-local-2fa
+        --scopes openid
+        --scopes email
+        --scopes profile
+        --group-claim-name groups
+        --admin-group admins
+      )
+
+      if [ -z "$auth_id" ]; then
+        forgejo admin auth add-oauth "''${auth_args[@]}"
+      else
+        forgejo admin auth update-oauth --id "$auth_id" "''${auth_args[@]}"
+      fi
+    '';
+  };
+in
+{
+  # Forgejo runs as the system `git` user so system OpenSSH serves
+  # git@git.enei.si clones (Forgejo writes ~/.ssh/authorized_keys).
+  users.groups.git = { };
+  users.users.git = {
+    isSystemUser = true;
+    group = "git";
+    home = cfg.stateDir;
+    useDefaultShell = true;
+  };
+
+  sops.secrets = {
+    "forgejo/admin_password" = {
+      sopsFile = ../../secrets/forgejo.yaml;
+      key = "admin_password";
+      owner = cfg.user;
+      group = cfg.group;
+      mode = "0400";
+      restartUnits = [ "forgejo-bootstrap.service" ];
+    };
+    "forgejo/oidc_client_id" = {
+      sopsFile = ../../secrets/forgejo.yaml;
+      key = "oidc_client_id";
+      owner = cfg.user;
+      group = cfg.group;
+      mode = "0400";
+      restartUnits = [ "forgejo-bootstrap.service" ];
+    };
+    "forgejo/oidc_client_secret" = {
+      sopsFile = ../../secrets/forgejo.yaml;
+      key = "oidc_client_secret";
+      owner = cfg.user;
+      group = cfg.group;
+      mode = "0400";
+      restartUnits = [ "forgejo-bootstrap.service" ];
+    };
+  };
+
+  services.forgejo = {
+    enable = true;
+    user = "git";
+    group = "git";
+    database.type = "sqlite3";
+
+    lfs.enable = true;
+    dump = {
+      enable = true;
+      interval = "03:00";
+    };
+
+    settings = {
+      server = {
+        DOMAIN = "git.enei.si";
+        ROOT_URL = "https://git.enei.si/";
+        HTTP_ADDR = "127.0.0.1";
+        HTTP_PORT = 3000;
+        SSH_DOMAIN = "git.enei.si";
+        SSH_PORT = 22;
+      };
+      service = {
+        DISABLE_REGISTRATION = true;
+      };
+      oauth2_client = {
+        ENABLE_AUTO_REGISTRATION = true;
+      };
+    };
+  };
+
+  systemd.services.forgejo.unitConfig.RequiresMountsFor = "/var/lib/forgejo";
+  systemd.services.forgejo-secrets.unitConfig.RequiresMountsFor = "/var/lib/forgejo";
+
+  systemd.services.forgejo-bootstrap = {
+    description = "Declaratively bootstrap Forgejo admin user and PocketID OIDC source";
+    wantedBy = [ "multi-user.target" ];
+    after = [
+      "forgejo.service"
+      "forgejo-secrets.service"
+      "sops-install-secrets.service"
+    ];
+    wants = [
+      "forgejo.service"
+      "forgejo-secrets.service"
+    ];
+    unitConfig.RequiresMountsFor = "/var/lib/forgejo";
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      User = cfg.user;
+      Group = cfg.group;
+      UMask = "0027";
+      WorkingDirectory = cfg.stateDir;
+      ExecStart = lib.getExe forgejoBootstrap;
+    };
+  };
+}
