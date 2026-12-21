@@ -65,6 +65,8 @@ modules/
     extension.js           # polls `comin status --json` and updates panel/menu
     metadata.json          # comin-status@enei.si (GNOME Shell 51)
     stylesheet.css         # panel state colors
+  gnome-extensions/hot-reload/
+    default.nix            # packages hot-reload@thesalaty.github.io (live reload dev aid)
 nodes/<host>/
   configuration.nix        # per-host entry point (imports the files below)
   hardware-configuration.nix  # nixos-generate-config output (hardware)
@@ -111,6 +113,9 @@ secrets/pocket-id.yaml     # Pocket ID encryption key (admin + vps)
 secrets/storagebox.yaml    # Hetzner Storage Box Samba password (admin + vps)
 secrets/backup.yaml        # restic repository password (admin + vps)
 secrets/tailscale/<host>.yaml  # per-host Headscale pre-auth key (admin + that host)
+.opencode/skills/gnome-shell-extension-dev/
+  SKILL.md                 # workflow for developing/testing GNOME extensions in this repo
+  scripts/sync-dev.sh      # stages a hot-reloadable dev copy of comin-status
 .sops.yaml                 # sops recipients + per-file creation rules
 AGENTS.md                  # this file
 .gitignore                 # result*, .direnv
@@ -261,8 +266,9 @@ Home-manager is integrated through `home-manager.nixosModules.home-manager`
 - **`gui` variant** (`home/enei/gui.nix`) — desktop: base + extra packages,
   dconf, vscodium (nix-ide + `ms-python.python` + `detachhead.basedpyright`,
   with `python.languageServer = "None"`), gnome-shell extensions (appindicator,
-  launch-new-instance, gsconnect, and the custom `comin-status@enei.si` panel
-  indicator showing live comin eval/build/deploy state). Used by `kista`,
+  launch-new-instance, gsconnect, the custom `comin-status@enei.si` panel
+  indicator showing live comin eval/build/deploy state, and
+  `hot-reload@thesalaty.github.io` for extension development). Used by `kista`,
   `l14`, `tablet`.
 - **`headless` variant** (`home/enei/headless.nix`) — shell tools only. Used by
   `bc250` and `vps`.
@@ -322,6 +328,10 @@ and a NetworkManager dispatcher hook calls `comin fetch` on `up` /
 
 ## Conventions & gotchas
 
+- **GNOME extension development**: use the `gnome-shell-extension-dev` skill
+  (`.opencode/skills/gnome-shell-extension-dev/SKILL.md`). Edit the repo source,
+  stage a `-dev` copy with its `sync-dev.sh`, and let the hot-reload extension
+  reload it in the live session; the production package stays immutable in Nix.
 - **Unfree packages** are required (NVIDIA, ollama, …) — `nixpkgs.config.allowUnfree`
   is `lib.mkDefault true` in `modules/common.nix` and on in the `unstable` set.
 - **Formatting**: run `nix fmt` on changed `.nix` files (or `nix fmt -- --check <files>`).

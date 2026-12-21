@@ -8,6 +8,7 @@ let
   cominStatusExtension = pkgs.callPackage ../../modules/gnome-extensions/comin-status {
     comin = cominPackage;
   };
+  hotReloadExtension = pkgs.callPackage ../../modules/gnome-extensions/hot-reload { };
 in
 {
   # GUI variant: full desktop user environment.
@@ -58,6 +59,10 @@ in
         {
           id = "comin-status@enei.si";
           package = cominStatusExtension;
+        }
+        {
+          id = "hot-reload@thesalaty.github.io";
+          package = hotReloadExtension;
         }
       ];
   };

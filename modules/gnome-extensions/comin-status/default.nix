@@ -1,4 +1,9 @@
-{ lib, stdenvNoCC, comin, systemd }:
+{
+  lib,
+  stdenvNoCC,
+  comin,
+  systemd,
+}:
 
 stdenvNoCC.mkDerivation {
   pname = "gnome-shell-extension-comin-status";

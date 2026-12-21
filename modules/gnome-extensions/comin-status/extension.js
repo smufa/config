@@ -13,7 +13,6 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 const COMIN = '@COMIN@';
 const JOURNALCTL = '@JOURNALCTL@';
 const POLL_SECONDS = 2;
-const UUID = 'comin-status@enei.si';
 
 Gio._promisify(Gio.Subprocess.prototype, 'communicate_utf8_async');
 Gio._promisify(Gio.Subprocess.prototype, 'wait_check_async');
@@ -421,7 +420,7 @@ class CominIndicator extends PanelMenu.Button {
 export default class CominStatusExtension extends Extension {
     enable() {
         this._indicator = new CominIndicator();
-        Main.panel.addToStatusArea(UUID, this._indicator);
+        Main.panel.addToStatusArea(this.metadata.uuid, this._indicator);
     }
 
     disable() {
