@@ -363,6 +363,95 @@ function scheduleStats() {
   if (statsFrame === 0) statsFrame = requestAnimationFrame(refreshStats);
 }
 
+let audioContext: AudioContext | null = null;
+
+function unlockAudio() {
+  if (!audioContext) {
+    try {
+      audioContext = new AudioContext();
+    } catch {
+      return;
+    }
+  }
+  if (audioContext.state === "suspended") void audioContext.resume();
+}
+
+function playJoinSound() {
+  const context = audioContext;
+  if (!context || context.state !== "running") return;
+
+  const now = context.currentTime;
+  const chime = (
+    frequency: number,
+    start: number,
+    duration: number,
+    peak: number,
+  ) => {
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.value = frequency;
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(peak, start + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.onended = () => {
+      oscillator.disconnect();
+      gain.disconnect();
+    };
+    oscillator.start(start);
+    oscillator.stop(start + duration + 0.02);
+  };
+
+  chime(659.25, now, 0.11, 0.035);
+  chime(987.77, now + 0.075, 0.16, 0.028);
+}
+
+window.addEventListener("pointerdown", unlockAudio, { passive: true });
+window.addEventListener("keydown", unlockAudio);
+
+const knownRemotePeers = new Set<number>();
+let peerBaselineUntil = 0;
+
+function startPeerBaseline() {
+  peerBaselineUntil = performance.now() + 1000;
+  const states = awareness?.getStates();
+  if (!states) return;
+  for (const [clientId, state] of states) {
+    if (
+      clientId !== awareness.clientID &&
+      (state as { user?: unknown } | undefined)?.user
+    ) {
+      knownRemotePeers.add(clientId);
+    }
+  }
+}
+
+function handleAwarenessChange(
+  states: Array<{ clientId: number; user?: unknown }>,
+) {
+  const localId = awareness?.clientID;
+  const remote = states.filter(
+    (state) => state.clientId !== localId && state.user,
+  );
+
+  if (!syncedOnce || performance.now() < peerBaselineUntil) {
+    for (const peer of remote) knownRemotePeers.add(peer.clientId);
+  } else {
+    let joined = false;
+    for (const peer of remote) {
+      if (!knownRemotePeers.has(peer.clientId)) {
+        knownRemotePeers.add(peer.clientId);
+        joined = true;
+      }
+    }
+    if (joined) playJoinSound();
+  }
+
+  renderPeers(states);
+}
+
 function renderPeers(states: Array<{ clientId: number; user?: unknown }>) {
   if (!awareness) return;
   const others = states.filter(
@@ -395,6 +484,7 @@ function renderPeers(states: Array<{ clientId: number; user?: unknown }>) {
 
 function activate() {
   syncedOnce = true;
+  startPeerBaseline();
   loadingEl.hidden = true;
   renderStatus();
   refreshStats();
@@ -468,7 +558,7 @@ provider = new HocuspocusProvider({
     }
   },
   onAwarenessChange: ({ states }) => {
-    renderPeers(states);
+    handleAwarenessChange(states);
   },
 });
 
