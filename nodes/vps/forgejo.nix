@@ -12,6 +12,20 @@ let
   oidcName = "PocketID";
   oidcDiscoveryUrl = "https://auth.enei.si/.well-known/openid-configuration";
 
+  forgejoInitDirs = pkgs.writeShellScript "forgejo-init-dirs" ''
+    set -euo pipefail
+    ${pkgs.coreutils}/bin/install -d -o "${cfg.user}" -g "${cfg.group}" -m 0750 \
+      "${cfg.stateDir}" \
+      "${cfg.stateDir}/custom" \
+      "${cfg.stateDir}/custom/conf" \
+      "${cfg.stateDir}/data" \
+      "${cfg.stateDir}/data/lfs" \
+      "${cfg.stateDir}/log" \
+      "${cfg.stateDir}/repositories" \
+      "${cfg.stateDir}/dump"
+    ${pkgs.coreutils}/bin/install -d -o "${cfg.user}" -g "${cfg.group}" -m 0700 "${cfg.stateDir}/.ssh"
+  '';
+
   forgejoBootstrap = pkgs.writeShellApplication {
     name = "forgejo-bootstrap";
     runtimeInputs = [
@@ -139,13 +153,37 @@ in
     };
   };
 
+  systemd.services.forgejo-init-dirs = {
+    description = "Create Forgejo state directories on the persistent volume";
+    wantedBy = [ "multi-user.target" ];
+    before = [
+      "forgejo-secrets.service"
+      "forgejo.service"
+      "forgejo-bootstrap.service"
+    ];
+    unitConfig.RequiresMountsFor = "/var/lib/forgejo";
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      ExecStart = "${forgejoInitDirs}";
+    };
+  };
+
   systemd.services.forgejo.unitConfig.RequiresMountsFor = "/var/lib/forgejo";
+  systemd.services.forgejo.after = [ "forgejo-init-dirs.service" ];
+  systemd.services.forgejo.requires = [ "forgejo-init-dirs.service" ];
+
   systemd.services.forgejo-secrets.unitConfig.RequiresMountsFor = "/var/lib/forgejo";
+  systemd.services.forgejo-secrets.after = [ "forgejo-init-dirs.service" ];
+  systemd.services.forgejo-secrets.requires = [ "forgejo-init-dirs.service" ];
+
+  systemd.services.forgejo-dump.unitConfig.RequiresMountsFor = "/var/lib/forgejo";
 
   systemd.services.forgejo-bootstrap = {
     description = "Declaratively bootstrap Forgejo admin user and PocketID OIDC source";
     wantedBy = [ "multi-user.target" ];
     after = [
+      "forgejo-init-dirs.service"
       "forgejo.service"
       "forgejo-secrets.service"
       "sops-install-secrets.service"
@@ -154,6 +192,7 @@ in
       "forgejo.service"
       "forgejo-secrets.service"
     ];
+    requires = [ "forgejo-init-dirs.service" ];
     unitConfig.RequiresMountsFor = "/var/lib/forgejo";
     serviceConfig = {
       Type = "oneshot";
