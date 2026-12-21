@@ -17,9 +17,13 @@ const loadOrigin = Symbol("scratchpad-load");
 
 let tempCounter = 0;
 
-async function atomicWrite(file: string, data: string | Uint8Array) {
+async function atomicWrite(
+  file: string,
+  data: string | Uint8Array,
+  mode = 0o600,
+) {
   const tmp = `${file}.tmp-${process.pid}-${tempCounter++}`;
-  const handle = await fs.open(tmp, "w", 0o600);
+  const handle = await fs.open(tmp, "w", mode);
   try {
     await handle.writeFile(data);
     await handle.sync();
@@ -63,7 +67,8 @@ function persistDocument(document: Y.Doc): Promise<void> {
   const run = storeChain.then(async () => {
     await fs.mkdir(dataDir, { recursive: true });
     await atomicWrite(statePath, state);
-    await atomicWrite(textPath, text);
+    // Readable by the Caddy group so plain `curl` can serve the text file.
+    await atomicWrite(textPath, text, 0o640);
   });
   storeChain = run.catch((error) => {
     console.error("Failed to persist scratchpad:", error);
@@ -73,6 +78,34 @@ function persistDocument(document: Y.Doc): Promise<void> {
 
 function textBytes(document: Y.Doc) {
   return Buffer.byteLength(document.getText(TEXT_FIELD).toString(), "utf8");
+}
+
+/**
+ * Rebuild the plain-text mirror from the Yjs state on startup so the curl
+ * endpoint is correct even after an unclean shutdown, and make sure the file
+ * exists (empty) before the first edit.
+ */
+async function prepareDataDir() {
+  await fs.mkdir(snapshotsDir, { recursive: true });
+
+  try {
+    const state = await fs.readFile(statePath);
+    const document = new Y.Doc();
+    if (state.byteLength > 0) {
+      Y.applyUpdate(document, new Uint8Array(state), loadOrigin);
+    }
+    const text = document.getText(TEXT_FIELD).toString();
+    document.destroy();
+    await atomicWrite(textPath, text, 0o640);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    try {
+      await fs.chmod(textPath, 0o640);
+    } catch (textError) {
+      if ((textError as NodeJS.ErrnoException).code !== "ENOENT") throw textError;
+      await atomicWrite(textPath, "", 0o640);
+    }
+  }
 }
 
 /**
@@ -103,6 +136,8 @@ function extractYjsUpdate(rawMessage: Uint8Array): Uint8Array | null {
 }
 
 async function startServer() {
+  await prepareDataDir();
+
   const server = new Server({
     name: "scratchpad",
     port: Number(process.env.PORT ?? 8091),
@@ -197,7 +232,7 @@ async function restoreFromSnapshot(date: string) {
   document.destroy();
 
   await atomicWrite(statePath, state);
-  await atomicWrite(textPath, text);
+  await atomicWrite(textPath, text, 0o640);
   console.log(`Restored scratchpad from snapshot ${date} (${bytes} bytes)`);
 }
 

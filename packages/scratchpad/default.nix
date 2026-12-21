@@ -8,7 +8,7 @@ buildNpmPackage rec {
   version = "0.1.0";
 
   src = ../../scratchpad;
-  npmDepsHash = "sha256-kLYoObn61y/yqmbV2LDvyeh34wnw58Q1jmSN6fIKkUA=";
+  npmDepsHash = "sha256-qTSOoLCqMdmkcxo3l/qmJ6iBOVXqrRh+bv6KGMy7L1Y=";
 
   npmBuildScript = "build";
 

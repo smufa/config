@@ -196,8 +196,11 @@ AGENTS.md                  # this file
   `/var/lib/headplane`, `/var/lib/pocket-id`, and `/var/lib/tailscale`.
 - **Scratchpad** (`scratchpad.enei.si`, `nodes/vps/scratchpad.nix`): anonymous
   single shared plain-text pad with no accounts. Caddy serves the static
-  CodeMirror/Yjs frontend and proxies `/collab` to the loopback Hocuspocus
-  server on `127.0.0.1:8091`. Anyone with the URL can edit. The server enforces a
+  CodeMirror/Yjs frontend for browser requests, proxies `/collab` to the loopback
+  Hocuspocus server on `127.0.0.1:8091`, and serves `current.txt` as plain text
+  for non-browser requests such as `curl` (Caddy is in the `scratchpad` group).
+  The frontend has optional client-local syntax highlighting via a language
+  selector. Anyone with the URL can edit. The server enforces a
   1 MiB UTF-8 text limit, stores the current Yjs state plus a plain-text mirror
   in `/var/lib/scratchpad`, and saves a dated plain-text snapshot daily at 03:00
   (30 kept) before the restic backup. Restore with

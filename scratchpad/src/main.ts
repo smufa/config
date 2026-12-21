@@ -1,6 +1,12 @@
 import * as Y from "yjs";
 import { HocuspocusProvider } from "@hocuspocus/provider";
-import { Compartment, EditorState } from "@codemirror/state";
+import { Compartment, EditorState, type Extension } from "@codemirror/state";
+import {
+  HighlightStyle,
+  StreamLanguage,
+  syntaxHighlighting,
+} from "@codemirror/language";
+import { tags } from "@lezer/highlight";
 import {
   EditorView,
   drawSelection,
@@ -23,6 +29,113 @@ import "./style.css";
 
 const NAME_KEY = "scratchpad.name";
 const COLOR_KEY = "scratchpad.color";
+const LANGUAGE_KEY = "scratchpad.language";
+
+type LanguageId =
+  | "plain"
+  | "javascript"
+  | "typescript"
+  | "python"
+  | "json"
+  | "markdown"
+  | "html"
+  | "css"
+  | "sql"
+  | "cpp"
+  | "rust"
+  | "go"
+  | "bash"
+  | "nix"
+  | "yaml";
+
+const LANGUAGE_IDS = new Set<string>([
+  "plain",
+  "javascript",
+  "typescript",
+  "python",
+  "json",
+  "markdown",
+  "html",
+  "css",
+  "sql",
+  "cpp",
+  "rust",
+  "go",
+  "bash",
+  "nix",
+  "yaml",
+]);
+
+const languageLoaders: Record<
+  Exclude<LanguageId, "plain">,
+  () => Promise<Extension>
+> = {
+  javascript: async () =>
+    (await import("@codemirror/lang-javascript")).javascript({ jsx: true }),
+  typescript: async () =>
+    (await import("@codemirror/lang-javascript")).javascript({
+      jsx: true,
+      typescript: true,
+    }),
+  python: async () => (await import("@codemirror/lang-python")).python(),
+  json: async () => (await import("@codemirror/lang-json")).json(),
+  markdown: async () => (await import("@codemirror/lang-markdown")).markdown(),
+  html: async () => (await import("@codemirror/lang-html")).html(),
+  css: async () => (await import("@codemirror/lang-css")).css(),
+  sql: async () => (await import("@codemirror/lang-sql")).sql(),
+  cpp: async () => (await import("@codemirror/lang-cpp")).cpp(),
+  rust: async () => (await import("@codemirror/lang-rust")).rust(),
+  go: async () => (await import("@codemirror/lang-go")).go(),
+  bash: async () => {
+    const { shell } = await import("@codemirror/legacy-modes/mode/shell");
+    return StreamLanguage.define(shell);
+  },
+  nix: async () => (await import("@replit/codemirror-lang-nix")).nix(),
+  yaml: async () => {
+    const { yaml } = await import("@codemirror/legacy-modes/mode/yaml");
+    return StreamLanguage.define(yaml);
+  },
+};
+
+const highlightStyle = HighlightStyle.define([
+  {
+    tag: [tags.keyword, tags.operatorKeyword, tags.modifier],
+    color: "var(--syn-keyword)",
+  },
+  {
+    tag: [tags.string, tags.special(tags.string), tags.regexp, tags.character],
+    color: "var(--syn-string)",
+  },
+  {
+    tag: [tags.number, tags.bool, tags.null, tags.atom, tags.constant(tags.name)],
+    color: "var(--syn-number)",
+  },
+  {
+    tag: [tags.comment, tags.meta],
+    color: "var(--syn-comment)",
+    fontStyle: "italic",
+  },
+  {
+    tag: [tags.function(tags.variableName), tags.labelName, tags.attributeName],
+    color: "var(--syn-function)",
+  },
+  {
+    tag: [tags.typeName, tags.className, tags.namespace],
+    color: "var(--syn-type)",
+  },
+  { tag: [tags.propertyName], color: "var(--syn-property)" },
+  { tag: [tags.operator, tags.separator], color: "var(--syn-operator)" },
+  { tag: [tags.tagName], color: "var(--syn-keyword)" },
+  {
+    tag: [tags.link, tags.url],
+    color: "var(--syn-link)",
+    textDecoration: "underline",
+  },
+  { tag: [tags.invalid], color: "var(--syn-invalid)" },
+  { tag: tags.heading, fontWeight: "700" },
+  { tag: tags.strong, fontWeight: "700" },
+  { tag: tags.emphasis, fontStyle: "italic" },
+]);
 const COLORS = [
   "#2f6f4e",
   "#2563eb",
@@ -135,6 +248,7 @@ function safeColor(value: unknown) {
 const identity = loadIdentity();
 
 const peersEl = element("peers");
+const languageSelect = element<HTMLSelectElement>("language");
 const identityButton = element<HTMLButtonElement>("identity");
 const statusEl = element("status");
 const statusText = element("status-text");
@@ -147,6 +261,7 @@ const counterEl = element("counter");
 const ydoc = new Y.Doc();
 const ytext = ydoc.getText(TEXT_FIELD);
 const editable = new Compartment();
+const languageCompartment = new Compartment();
 
 let view: EditorView | undefined;
 let provider: HocuspocusProvider;
@@ -156,6 +271,32 @@ let syncedOnce = false;
 let editorEnabled = false;
 let blockedAtLimit = false;
 let statsFrame = 0;
+let languageRequest = 0;
+
+function savedLanguage(): LanguageId {
+  const saved = storageGet(LANGUAGE_KEY);
+  if (saved && LANGUAGE_IDS.has(saved)) return saved as LanguageId;
+  return "plain";
+}
+
+async function applyLanguage(id: LanguageId) {
+  languageSelect.value = id;
+  const request = ++languageRequest;
+  if (id === "plain") {
+    view?.dispatch({ effects: languageCompartment.reconfigure([]) });
+    return;
+  }
+
+  try {
+    const extension = await languageLoaders[id]();
+    if (request !== languageRequest || !view) return;
+    view.dispatch({
+      effects: languageCompartment.reconfigure(extension),
+    });
+  } catch (error) {
+    console.error("Failed to load syntax highlighting:", error);
+  }
+}
 
 function updateIdentityButton() {
   identityButton.textContent = `You: ${identity.name}`;
@@ -256,6 +397,13 @@ function limitFilter() {
   });
 }
 
+languageSelect.addEventListener("change", () => {
+  const value = languageSelect.value;
+  if (!LANGUAGE_IDS.has(value)) return;
+  storageSet(LANGUAGE_KEY, value);
+  void applyLanguage(value as LanguageId);
+});
+
 identityButton.addEventListener("click", () => {
   const answer = window.prompt("Display name", identity.name);
   if (answer === null) return;
@@ -323,6 +471,8 @@ view = new EditorView({
       keymap.of([...yUndoManagerKeymap, ...defaultKeymap, indentWithTab]),
       yCollab(ytext, awareness),
       limitFilter(),
+      languageCompartment.of([]),
+      syntaxHighlighting(highlightStyle),
       EditorView.theme({
         "&": {
           height: "100%",
@@ -368,5 +518,6 @@ view = new EditorView({
 ytext.observe(scheduleStats);
 refreshStats();
 renderStatus();
+void applyLanguage(savedLanguage());
 
 if (provider.isSynced) activate();

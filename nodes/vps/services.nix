@@ -8,9 +8,21 @@
         handle /collab* {
           reverse_proxy 127.0.0.1:8091
         }
-        handle {
+        handle /assets/* {
+          root * ${scratchpad}/share/scratchpad/web
+          file_server
+        }
+        @browser {
+          header Accept *text/html*
+        }
+        handle @browser {
           root * ${scratchpad}/share/scratchpad/web
           try_files {path} /index.html
+          file_server
+        }
+        handle {
+          root * /var/lib/scratchpad
+          rewrite * /current.txt
           file_server
         }
       '';

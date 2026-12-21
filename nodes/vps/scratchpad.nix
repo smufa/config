@@ -49,6 +49,8 @@ in
     group = "scratchpad";
     home = dataDir;
   };
+  # Caddy reads current.txt to serve plain `curl` requests.
+  users.users.caddy.extraGroups = [ "scratchpad" ];
 
   systemd.tmpfiles.rules = [
     "d ${dataDir} 0750 scratchpad scratchpad -"
