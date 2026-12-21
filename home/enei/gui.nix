@@ -21,7 +21,10 @@ in
     enable = true;
     package = pkgs.ungoogled-chromium;
     commandLineArgs = [
-      "--enable-features=MatchSourceAudioChannelLayout"
+      # Enable WebGPU (with the Vulkan/ANGLE backend on Linux) by default.
+      "--enable-features=MatchSourceAudioChannelLayout,Vulkan"
+      "--use-angle=vulkan"
+      "--enable-unsafe-webgpu"
     ];
   };
 
