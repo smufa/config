@@ -137,6 +137,14 @@ in
       mode = "0400";
       restartUnits = [ "forgejo-bootstrap.service" ];
     };
+    "forgejo/runner_secret" = {
+      sopsFile = ../../secrets/forgejo-runner.yaml;
+      key = "secret";
+      owner = cfg.user;
+      group = cfg.group;
+      mode = "0400";
+      restartUnits = [ "forgejo-runner-register.service" ];
+    };
   };
 
   services.forgejo = {
@@ -199,6 +207,37 @@ in
   systemd.services.forgejo-secrets.requires = [ "forgejo-init-dirs.service" ];
 
   systemd.services.forgejo-dump.unitConfig.RequiresMountsFor = "/var/lib/forgejo";
+
+  # Declaratively (re)register kista's Forgejo Actions runner from the shared
+  # secret. Idempotent; the UUID is derived from the secret's first 16 hex
+  # characters, matching nodes/kista/forgejo-runner.nix.
+  systemd.services.forgejo-runner-register = {
+    description = "Register kista Forgejo Actions runner";
+    wantedBy = [ "multi-user.target" ];
+    after = [
+      "forgejo-init-dirs.service"
+      "forgejo.service"
+      "forgejo-secrets.service"
+      "sops-install-secrets.service"
+    ];
+    wants = [
+      "forgejo.service"
+      "forgejo-secrets.service"
+    ];
+    requires = [ "forgejo-init-dirs.service" ];
+    unitConfig.RequiresMountsFor = "/var/lib/forgejo";
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      User = cfg.user;
+      Group = cfg.group;
+      UMask = "0027";
+      WorkingDirectory = cfg.stateDir;
+      ExecStart = "${cfg.package}/bin/forgejo --work-path ${cfg.stateDir} --custom-path ${cfg.customDir} forgejo-cli actions register --secret-file ${
+        config.sops.secrets."forgejo/runner_secret".path
+      } --name kista";
+    };
+  };
 
   systemd.services.forgejo-bootstrap = {
     description = "Declaratively bootstrap Forgejo admin user and PocketID OIDC source";

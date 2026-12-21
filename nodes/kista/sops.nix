@@ -9,6 +9,11 @@
   sops = {
     defaultSopsFile = ../../secrets/secrets.yaml;
     age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
+    secrets."forgejo-runner/secret" = {
+      sopsFile = ../../secrets/forgejo-runner.yaml;
+      key = "secret";
+      restartUnits = [ "forgejo-runner-kista.service" ];
+    };
     # secrets."copyparty/enei" = {
     #   owner = "copyparty";
     #   mode = "0400";

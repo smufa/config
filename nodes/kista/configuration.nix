@@ -24,6 +24,7 @@
     ./containers.nix
     ./services.nix
     ./sops.nix
+    ./forgejo-runner.nix
     ../../modules/desktop.nix
     ../../modules/tailscale.nix
     # services.copyparty lives in the copyparty flake, not nixpkgs.
