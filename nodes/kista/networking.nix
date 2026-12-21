@@ -3,7 +3,7 @@
 }:
 
 {
-  # Custom networking (wpa_supplicant + manual interfaces) — no NetworkManager.
+  # NetworkManager handles networking (see modules/common.nix).
   networking.networkmanager.enable = true;
   # networking.networkmanager.unmanaged = [
   #   "enp6s0"
@@ -49,11 +49,8 @@
   #   "address" = [ "/enei.si/192.168.64.69" ];
   # };
 
-  # Open ports in the firewall.
   networking.firewall.allowedTCPPorts = [
     80
     443
   ];
-  # Or disable the firewall altogether.
-  # networking.firewall.enable = false;
 }

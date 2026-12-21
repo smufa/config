@@ -1,21 +1,14 @@
-# Edit this configuration file to define what should be installed on
-# your system.  Help is available in the configuration.nix(5) man page
-# and in the NixOS manual (accessible by running ‘nixos-help’).
-
 {
-  config,
-  pkgs,
   ...
 }:
 
 {
   imports = [
-    # Include the results of the hardware scan.
     ./hardware-configuration.nix
     ../../modules/desktop.nix
   ];
 
-  networking.hostName = "l14"; # Define your hostname.
+  networking.hostName = "l14";
 
   powerManagement.enable = true;
   services.logind.settings.Login = {
@@ -36,11 +29,9 @@
     };
   };
 
-  # Enable CUPS to print documents.
   services.printing.enable = true;
 
-  # Define a user account. Don't forget to set a password with ‘passwd’.
-  # User-level packages now live in home/enei (home-manager).
+  # User-level packages live in home/enei (home-manager).
   users.users.enei = {
     extraGroups = [
       "networkmanager"
@@ -49,29 +40,10 @@
     ];
   };
 
-  # Install firefox.
   programs.firefox.enable = true;
-
   programs.nix-ld.enable = true;
 
   boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
 
-  # Some programs need SUID wrappers, can be configured further or are
-  # started in user sessions.
-  # programs.mtr.enable = true;
-  # programs.gnupg.agent = {
-  #   enable = true;
-  #   enableSSHSupport = true;
-  # };
-
-  # List services that you want to enable:
-
-  # Enable the OpenSSH daemon.
-  # services.openssh.enable = true;
-
-  # Open ports in the firewall.
-  # networking.firewall.allowedTCPPorts = [ ... ];
-  # networking.firewall.allowedUDPPorts = [ ... ];
-  # Or disable the firewall altogether.
   networking.firewall.enable = false;
 }

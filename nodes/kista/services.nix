@@ -15,7 +15,6 @@
     };
   };
 
-  # Enable the OpenSSH daemon.
   services.openssh = {
     enable = true;
     openFirewall = true;
@@ -69,11 +68,11 @@
   # Module/options: https://github.com/smufa/nca/blob/main/docs/DEPLOY.md
   # Binds loopback only; Caddy terminates TLS at https://nca.enei.si below.
   # Port 8090 (8080 is taken by AliasVault).
-  # services.nca-playground = {
-  #   enable = true;
-  #   host = "127.0.0.1";
-  #   port = 8090;
-  # };
+  services.nca-playground = {
+    enable = true;
+    host = "127.0.0.1";
+    port = 8090;
+  };
 
   services.caddy = {
     enable = true;

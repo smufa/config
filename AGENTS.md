@@ -14,9 +14,9 @@ pull-based GitOps deployment.
 | `nixpkgs-unstable` | `nixos-unstable` | Bleeding-edge packages (shared `unstable` set) |
 | `home-manager` | `release-26.11` | User environment (follows `nixpkgs`) |
 | `nix-index-database` | — | `nix-locate` / `comma` support (follows `nixpkgs`) |
-| `copyparty` | `9001/copyparty` | Ships the in-tree `services.copyparty` module (follows `nixpkgs`) |
+| `copyparty` | `9001/copyparty` | Ships the in-tree `services.copyparty` module (currently commented out in kista services; follows `nixpkgs`) |
 | `sops-nix` | `Mic92/sops-nix` | Secrets module (follows `nixpkgs`) |
-| `nca` | `smufa/nca` | Growing-NCA playground (static site) + `services.nca-playground` module (follows `nixpkgs`) |
+| `nca` | `smufa/nca` | Growing-NCA playground (static site) + `services.nca-playground` module, enabled on kista (follows `nixpkgs`) |
 | `comin` | `nlewo/comin` | Pull-based GitOps deployment service (follows `nixpkgs`) |
 | `disko` | `nix-community/disko` | Declarative disk layout for the `vps` host (follows `nixpkgs`) |
 | `impermanence` | `nix-community/impermanence` | tmpfs-root persistence for the `vps` host (follows `nixpkgs`) |
@@ -75,17 +75,19 @@ nodes/<host>/
   desktop.nix              # (kista) autologin, GNOME excludes, uinput/udev
   audio.nix                # (kista) PipeWire/ALSA 5.1 surround config
   bluetooth.nix            # (kista) Bluetooth adapter enabled as A2DP receiver
-  containers.nix           # (kista) podman
-  services.nix             # (kista) sunshine, openssh, caddy
+  containers.nix           # (kista) podman + Docker-compatible socket for Forgejo runner
+  services.nix             # (kista) sunshine, openssh, caddy, nca-playground
   sops.nix                 # (kista) sops secrets
+  forgejo-runner.nix       # (kista) Forgejo Actions runner for git.enei.si
   disko.nix                # (vps) disko layout (GPT, EF02, /boot, /nix, /persist, tmpfs /)
   impermanence.nix         # (vps) /persist directories/files and nix.gc
   containers.nix           # (vps) podman + the AliasVault container
-  services.nix             # (vps) Caddy vhosts (aliasvault/headscale/headplane/auth) + firewall
+  services.nix             # (vps) Caddy vhosts (aliasvault/headscale/headplane/auth/git/scratchpad) + firewall
   sops.nix                 # (vps) sops-nix using the persistent SSH host key
   headscale.nix            # (vps) Headscale coordination server + OIDC/ACL settings
   headplane.nix            # (vps) Headplane web UI for Headscale
   pocket-id.nix            # (vps) Pocket ID OIDC provider (auth.enei.si)
+  forgejo.nix              # (vps) Forgejo at git.enei.si + declarative OIDC/runner bootstrap
   backup.nix               # (vps) CIFS mount + restic backups to Hetzner Storage Box
   scratchpad.nix           # (vps) public collaborative scratchpad services/timer
   headscale-policy.hujson  # (vps) explicit flat allow-all tailnet policy
@@ -107,7 +109,9 @@ home/enei/
   packages.nix             # desktop-only packages (gnome-terminal, gnome-tweaks)
   dconf.nix                # GNOME dconf settings
   dotfiles.nix             # placeholder for home-manager-managed dotfiles
-secrets/secrets.yaml       # encrypted secrets (sops)
+secrets/secrets.yaml       # encrypted secrets (copyparty credential, currently unused)
+secrets/forgejo.yaml       # Forgejo admin password + Pocket ID OIDC client id/secret (admin + vps)
+secrets/forgejo-runner.yaml  # shared Forgejo Actions runner registration secret (admin + kista + vps)
 secrets/headscale.yaml     # Headplane cookie/API key + OIDC client secret (admin + vps)
 secrets/pocket-id.yaml     # Pocket ID encryption key (admin + vps)
 secrets/storagebox.yaml    # Hetzner Storage Box Samba password (admin + vps)
@@ -144,17 +148,27 @@ AGENTS.md                  # this file
 ### `kista` — NVIDIA desktop / "home server" (desktop)
 - Kista's configuration is split by concern:
   `networking.nix`, `graphics.nix`, `desktop.nix`, `audio.nix`,
-  `containers.nix`, `services.nix`, `sops.nix`; `configuration.nix` is the
-  entry point.
+  `containers.nix`, `services.nix`, `sops.nix`, `forgejo-runner.nix`;
+  `configuration.nix` is the entry point.
 - GNOME desktop; **GeForce GTX 1070 (Pascal, compute 6.1)**.
 - **NVIDIA driver pinned to `hardware.nvidia.branch = "legacy_580"`** — newer
   production drivers (595.x) dropped Pascal, so keep it on the 580 LTSB branch.
   `cudaCapabilities = ["6.1"]` is set accordingly; nixpkgs 26.11 defaults to
   CUDA 13 which dropped Pascal, so kista overlays `cudaPackages_12_9`.
-- Services: sunshine (CUDA build), caddy (reverse proxy), openssh, podman,
-  nix-ld. Ollama is commented out in `services.nix` (needs
-  `pkgs-unstable.ollama-cuda` when re-enabled). Copyparty/nca modules and
-  services are currently commented out.
+- Services: sunshine (CUDA build), caddy (reverse proxy), nca-playground
+  (`https://nca.enei.si`, loopback `127.0.0.1:8090`), openssh, podman,
+  nix-ld, Forgejo Actions runner. Ollama is commented out in `services.nix`
+  (needs `pkgs-unstable.ollama-cuda` when re-enabled). Copyparty is currently
+  commented out.
+- **Forgejo Actions runner** (`forgejo-runner.nix`, nixpkgs
+  `services.forgejo-runner` instance `kista`): registered globally on
+  `git.enei.si`. Labels are `docker:docker://docker.io/library/fedora:latest`
+  (fallback image only; workflows override it via `jobs.<id>.container.image`)
+  and `native:host` (host execution). Podman's Docker-compatible socket
+  (`/run/docker.sock`) is enabled in `containers.nix`. The runner token comes
+  from `secrets/forgejo-runner.yaml`; its UUID is derived from the first 16
+  hex characters of that secret (ASCII hex-encoded), and the matching
+  registration is created/updated declaratively on the vps.
 - AliasVault and its Caddy vhost moved to the `vps` host; the old
   `/data/aliasvault` data on kista is retained as a backup for now.
 - sops secrets here decrypt with the **SSH host key**, not the user's age key.
@@ -172,7 +186,7 @@ AGENTS.md                  # this file
 - Uses the `headless` home-manager variant.
 
 ### `vps` — Hetzner Cloud CX23 (x86_64 headless, impermanent root)
-- Intended for Headscale/Caddy etc.; hostname `vps` matches `nixosConfigurations.vps`.
+- Intended for Headscale/Forgejo/Caddy etc.; hostname `vps` matches `nixosConfigurations.vps`.
 - **Legacy BIOS / GRUB**: Hetzner's CX (Intel) instances boot SeaBIOS, not UEFI.
   `nodes/vps/disko.nix` puts a 1 MiB `EF02` BIOS boot partition, a 1 GiB ext4
   `/boot`, a 12 GiB ext4 `/nix` and the rest ext4 `/persist` on `/dev/sda`; `/`
@@ -180,15 +194,28 @@ AGENTS.md                  # this file
   `boot.loader.grub.devices` from the `EF02` partition. Do not also set
   `boot.loader.grub.device`.
 - `nodes/vps/impermanence.nix` persists `/home/enei`, `/var/lib/aliasvault`,
-  `/var/lib/containers`, `/var/lib/caddy`, `/var/lib/comin`, `/var/lib/nixos`,
-  `/var/lib/NetworkManager`, `/var/log`, `/etc/machine-id` and the SSH host keys
-  under `/persist`; `nix.gc` runs weekly.
+  `/var/lib/containers`, `/var/lib/caddy`, `/var/lib/comin`,
+  `/var/lib/forgejo`, `/var/lib/nixos`, `/var/lib/NetworkManager`, `/var/log`,
+  `/etc/machine-id` and the SSH host keys under `/persist`; `nix.gc` runs weekly.
 - Runs **Caddy** (TLS for `aliasvault.enei.si`, `headscale.enei.si`,
-  `headplane.enei.si`, and `auth.enei.si`) and the **AliasVault** all-in-one
-  podman container; firewall opens TCP 25/80/443/587. AliasVault data lives on
-  `/var/lib/aliasvault` (persisted), podman storage on `/var/lib/containers`,
-  Caddy ACME state on `/var/lib/caddy`. rDNS for the IPv4 is `aliasvault.enei.si`.
-  Admin password reset: `podman exec -it aliasvault aliasvault reset-admin-password -y`.
+  `headplane.enei.si`, `auth.enei.si`, and `git.enei.si`) and the **AliasVault**
+  all-in-one podman container; firewall opens TCP 25/80/443/587. AliasVault
+  data lives on `/var/lib/aliasvault` (persisted), podman storage on
+  `/var/lib/containers`, Caddy ACME state on `/var/lib/caddy`. rDNS for the IPv4
+  is `aliasvault.enei.si`. Admin password reset:
+  `podman exec -it aliasvault aliasvault reset-admin-password -y`.
+- **Forgejo** (`git.enei.si`, `nodes/vps/forgejo.nix`): runs as the system
+  `git` user on loopback `127.0.0.1:3003` with SQLite under
+  `/var/lib/forgejo` (persisted), LFS enabled, dumps at 03:00, and system
+  OpenSSH serving `git@git.enei.si` clones. Local registrations are disabled;
+  Pocket ID is configured as the `PocketID` OIDC source. Break-glass admin is
+  `forgejo-admin` (`forgejo-admin@enei.si`), whose password and OIDC client
+  credentials live in `secrets/forgejo.yaml`. `forgejo-bootstrap.service`
+  declaratively ensures the admin and OIDC source on every deploy.
+  `forgejo-runner-register.service` idempotently registers kista's runner via
+  `forgejo forgejo-cli actions register --name kista` using the shared
+  `secrets/forgejo-runner.yaml`; keep the secret's first 16 hex chars stable to
+  update the existing runner rather than create a new one.
 - Runs the Headscale tailnet stack: **Headscale** on `127.0.0.1:8081`
   (`nodes/vps/headscale.nix`), **Headplane** on `127.0.0.1:3000`
   (`nodes/vps/headplane.nix`), and **Pocket ID** on `127.0.0.1:1411`
@@ -219,16 +246,18 @@ AGENTS.md                  # this file
   Hetzner Storage Box `//u755766.your-storagebox.de/u755766-sub1`, repository
   `/mnt/storagebox/vps-restic` (mounted by the backup unit via CIFS using the
   sops-rendered credentials file). Backs up staged SQLite backups of Headscale,
-  Headplane, and Pocket ID, plus AliasVault data (container stopped during the
-  backup), Caddy state, `/home/enei` (excluding caches), `/var/lib/nixos`,
-  `/etc/ssh` host keys, and comin state. Retention: 7 daily / 4 weekly / 6
-  monthly, with a periodic `restic check`. Restore procedure:
+  Headplane, Pocket ID, and Forgejo, plus AliasVault data (container stopped
+  during the backup), Caddy state, `/home/enei` (excluding caches),
+  `/var/lib/nixos`, `/etc/ssh` host keys, and comin state. Retention: 7 daily /
+  4 weekly / 6 monthly, with a periodic `restic check`. Restore procedure:
   1. On a fresh VPS, rebuild enough to get sops and the Storage Box credentials
      working (or restore manually using the admin age key).
   2. Mount the Storage Box Samba share and restore with
      `restic -r /mnt/storagebox/vps-restic restore latest --target /`.
   3. Restore `/persist/etc/ssh` host keys before relying on sops-nix decryption.
-  4. Restore the service directories and run `nixos-rebuild switch --flake .#vps`.
+  4. Restore the service directories (including `/persist/var/lib/forgejo`) and
+     run `nixos-rebuild switch --flake .#vps`. Forgejo's runner registration is
+     re-applied automatically by `forgejo-runner-register.service`.
 - Headscale/Pocket ID/Headplane bootstrap is populated in sops:
   - `secrets/headscale.yaml` holds the Pocket ID OIDC client secret, Headplane
     cookie secret, and Headplane Headscale API key.
@@ -284,7 +313,7 @@ sudo nixos-rebuild switch --flake .#kista
 ## comin deployment
 
 `modules/comin.nix` enables `services.comin` on every host. It polls
-`https://github.com/smufa/config.git` and deploys
+`https://git.enei.si/enei/config.git` and deploys
 `nixosConfigurations.<networking.hostName>`:
 
 - `main` branch → `switch` (persistent)
@@ -296,10 +325,12 @@ Before the first deployment:
 2. On each host, run a manual `nixos-rebuild switch --flake .#<host>` once to
    install comin and start the service.
 
-For a private repo, add a fine-grained GitHub PAT (read-only Contents) as a
-sops secret and set `auth.access_token_path` in `modules/comin.nix`. `l14` and
-`bc250` do not currently have sops-nix credentials configured in NixOS;
-configure those (or use a public repo) before enabling private-repo auth there.
+For a private repo, add a fine-grained Forgejo token (read-only repository
+access) as a sops secret and set
+`auth.access_token_path = config.sops.secrets."forgejo/comin-token".path` in
+`modules/comin.nix`. `l14` and `bc250` do not currently have sops-nix
+credentials configured in NixOS; configure those (or use a public repo) before
+enabling private-repo auth there.
 
 Comin only evaluates/activates system configurations; home-manager is covered
 because it is part of the NixOS generation. Remote fetches time out after 20s
@@ -318,13 +349,14 @@ and a NetworkManager dispatcher hook calls `comin fetch` on `up` /
   `kista-user` (`age12uw…` from `~/.config/sops/age/keys.txt` on kista), and
   `vps` (mapped in `keys/machines.nix`). The generic top-level rule includes all
   five; specific rules narrow `secrets/tailscale/<host>.yaml` to the admin keys
-  (`tablet`, `kista-user`) + that host, and
-  `secrets/headscale.yaml`/`secrets/pocket-id.yaml` to the admin keys + `vps`.
-  New secrets must include every host that needs to read them. Existing
+  (`tablet`, `kista-user`) + that host,
+  `secrets/(headscale|pocket-id|forgejo|storagebox|backup).yaml` to the admin
+  keys + `vps`, and `secrets/forgejo-runner.yaml` to the admin keys + `kista` +
+  `vps`. New secrets must include every host that needs to read them. Existing
   encrypted secrets need `sops updatekeys` to wrap the data key for a newly
-  added recipient (`vps`, `tablet-host`, `kista-user`). (The encrypted file
-  still contains old `llmkeys/*` entries; they are no longer declared in any
-  host.)
+  added recipient (`vps`, `tablet-host`, `kista-user`, `kista`).
+  `secrets/secrets.yaml` currently only holds the `copyparty/enei` password
+  (unused while copyparty is commented out).
 
 ## Conventions & gotchas
 
@@ -332,7 +364,7 @@ and a NetworkManager dispatcher hook calls `comin fetch` on `up` /
   (`.opencode/skills/gnome-shell-extension-dev/SKILL.md`). Edit the repo source,
   stage a `-dev` copy with its `sync-dev.sh`, and let the hot-reload extension
   reload it in the live session; the production package stays immutable in Nix.
-- **Unfree packages** are required (NVIDIA, ollama, …) — `nixpkgs.config.allowUnfree`
+- **Unfree packages** are required on some hosts (e.g. NVIDIA drivers) — `nixpkgs.config.allowUnfree`
   is `lib.mkDefault true` in `modules/common.nix` and on in the `unstable` set.
 - **Formatting**: run `nix fmt` on changed `.nix` files (or `nix fmt -- --check <files>`).
 - **Validation**:

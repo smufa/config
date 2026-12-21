@@ -1,5 +1,5 @@
-# vps — Hetzner Cloud CX23 (x86_64) running Headscale/Caddy. Entry point;
-# disk layout and tmpfs-root impermanence are declared in disko.nix and
+# vps — Hetzner Cloud CX23 (x86_64) running Headscale/Forgejo/Caddy. Entry
+# point; disk layout and tmpfs-root impermanence are declared in disko.nix and
 # impermanence.nix.
 {
   machines,

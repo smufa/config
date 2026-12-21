@@ -12,6 +12,5 @@
   hardware.nvidia-container-toolkit.enable = true;
   hardware.nvidia.modesetting.enable = true;
 
-  # Enable touchpad support (enabled default in most desktopManager).
   services.libinput.enable = true;
 }

@@ -1,7 +1,7 @@
 # kista — NVIDIA desktop / home server. Entry point: host identity, users,
 # root filesystem layout and nix-level settings. The rest is split into
 # networking.nix, graphics.nix, desktop.nix, audio.nix, bluetooth.nix,
-# containers.nix, services.nix and sops.nix.
+# containers.nix, services.nix, sops.nix and forgejo-runner.nix.
 
 {
   machines,
@@ -14,7 +14,6 @@
 
 {
   imports = [
-    # Include the results of the hardware scan.
     ./hardware-configuration.nix
     ./networking.nix
     ./graphics.nix
@@ -31,7 +30,7 @@
     # copyparty.nixosModules.default
     # services.nca-playground (the Growing-NCA playground static site) lives in
     # the nca flake; served at https://nca.enei.si (see services.nix).
-    # nca.nixosModules.playground
+    nca.nixosModules.playground
   ];
 
   fileSystems."/data" = {
@@ -45,10 +44,9 @@
     ];
   };
 
-  networking.hostName = "kista"; # Define your hostname.
+  networking.hostName = "kista";
 
-  # Define a user account. Don't forget to set a password with ‘passwd’.
-  # User-level packages now live in home/enei (home-manager).
+  # User-level packages live in home/enei (home-manager).
   users.users.enei = {
     isNormalUser = true;
     description = "enei";
@@ -75,13 +73,9 @@
     trusted-public-keys = [ "cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M=" ];
   };
 
-  # List packages installed in system profile. To search, run:
-  # $ nix search wget
   environment.systemPackages = with pkgs; [
     cudatoolkit
     git
-    #  vim # Do not forget to add an editor to edit configuration.nix! The Nano editor is also installed by default.
-    #  wget
   ];
 
   programs.nix-ld.enable = true;

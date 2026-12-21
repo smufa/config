@@ -39,7 +39,7 @@
     variant = "";
   };
 
-  # Unfree packages are needed on every host (NVIDIA, ollama, ...). Hosts may
+  # Unfree packages are needed on some hosts (e.g. NVIDIA drivers). Hosts may
   # still override this; the stable package set used by home-manager does not
   # inherit it, so avoid unfree packages in home/.
   nixpkgs.config.allowUnfree = lib.mkDefault true;
