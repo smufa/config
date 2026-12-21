@@ -151,6 +151,9 @@ in
       };
       oauth2_client = {
         ENABLE_AUTO_REGISTRATION = true;
+        # PocketID login uses the same email as the local break-glass admin;
+        # link it automatically instead of showing the local login page.
+        ACCOUNT_LINKING = "auto";
       };
     };
   };
