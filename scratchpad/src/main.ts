@@ -404,8 +404,8 @@ function playJoinSound() {
     oscillator.stop(start + duration + 0.02);
   };
 
-  chime(659.25, now, 0.11, 0.035);
-  chime(987.77, now + 0.075, 0.16, 0.028);
+  chime(659.25, now, 0.11, 0.08);
+  chime(987.77, now + 0.075, 0.16, 0.065);
 }
 
 window.addEventListener("pointerdown", unlockAudio, { passive: true });
