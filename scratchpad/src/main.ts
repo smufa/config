@@ -331,8 +331,7 @@ view = new EditorView({
           color: "var(--text)",
         },
         ".cm-scroller": {
-          fontFamily:
-            'ui-monospace, "SFMono-Regular", "Cascadia Code", "Liberation Mono", Menlo, monospace',
+          fontFamily: "var(--font-mono)",
           lineHeight: "1.7",
           overflow: "auto",
         },

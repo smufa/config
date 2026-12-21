@@ -1,5 +1,8 @@
 :root {
   color-scheme: light dark;
+  --font-mono:
+    ui-monospace, "SFMono-Regular", "Cascadia Code", "Liberation Mono", Menlo,
+    monospace;
   --bg: #f7f5ef;
   --surface: #fffdf8;
   --text: #20231f;
@@ -46,9 +49,7 @@ body {
 body {
   background: var(--bg);
   color: var(--text);
-  font-family:
-    ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
-    sans-serif;
+  font-family: var(--font-mono);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -64,8 +65,8 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  min-height: 52px;
-  padding: 8px 18px;
+  min-height: 44px;
+  padding: 6px 14px;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
@@ -74,7 +75,7 @@ body {
   display: flex;
   align-items: center;
   gap: 9px;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 650;
   letter-spacing: 0.02em;
   white-space: nowrap;
@@ -206,20 +207,9 @@ body {
   font-size: 14px;
 }
 
-.foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 32px;
-  padding: 6px 18px;
-  background: var(--surface);
-  border-top: 1px solid var(--line);
+.counter {
   color: var(--muted);
   font-size: 11px;
-}
-
-.counter {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -231,7 +221,7 @@ body {
 
 @media (max-width: 720px) {
   .bar {
-    padding: 8px 12px;
+    padding: 6px 10px;
   }
 
   .peers {
@@ -239,17 +229,7 @@ body {
   }
 
   .identity {
-    max-width: 120px;
-  }
-
-  .foot {
-    padding: 6px 12px;
-  }
-
-  .foot > span:first-child {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    max-width: 110px;
   }
 
   .cm-line {
