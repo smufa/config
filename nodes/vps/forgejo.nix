@@ -7,7 +7,8 @@
 
 let
   cfg = config.services.forgejo;
-  adminUsername = "admin";
+  # "admin" is a reserved username in Forgejo; use a distinct break-glass account.
+  adminUsername = "forgejo-admin";
   adminEmail = "enei.sluga@gmail.com";
   oidcName = "PocketID";
   oidcDiscoveryUrl = "https://auth.enei.si/.well-known/openid-configuration";
@@ -140,7 +141,8 @@ in
         DOMAIN = "git.enei.si";
         ROOT_URL = "https://git.enei.si/";
         HTTP_ADDR = "127.0.0.1";
-        HTTP_PORT = 3000;
+        # 3000 is used by Headplane on loopback.
+        HTTP_PORT = 3003;
         SSH_DOMAIN = "git.enei.si";
         SSH_PORT = 22;
       };
