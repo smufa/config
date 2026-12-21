@@ -199,8 +199,11 @@ AGENTS.md                  # this file
   CodeMirror/Yjs frontend for browser requests, proxies `/collab` to the loopback
   Hocuspocus server on `127.0.0.1:8091`, and serves `current.txt` as plain text
   for non-browser requests such as `curl` (Caddy is in the `scratchpad` group).
-  The frontend has optional client-local syntax highlighting via a language
-  selector. Anyone with the URL can edit. The server enforces a
+  Syntax highlighting is implicit and language-agnostic via the neural
+  `gpu-lexer` WebGPU package, with a vendored Inkling CPU fallback in a web
+  worker for browsers without a WebGPU adapter (`scratchpad/src/inkling/`,
+  MIT, capped at 16k characters). The full text is always available via
+  `curl`. Anyone with the URL can edit. The server enforces a
   1 MiB UTF-8 text limit, stores the current Yjs state plus a plain-text mirror
   in `/var/lib/scratchpad`, and saves a dated plain-text snapshot daily at 03:00
   (30 kept) before the restic backup. Restore with

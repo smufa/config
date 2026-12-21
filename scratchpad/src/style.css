@@ -4,6 +4,15 @@
     ui-monospace, "SFMono-Regular", "Cascadia Code", "Liberation Mono", Menlo,
     monospace;
   --bg: #f7f5ef;
+  /* neural highlighter palette */
+  --syn-comment: #858a80;
+  --syn-string: #2f6f4e;
+  --syn-number: #b45309;
+  --syn-keyword: #7c3aed;
+  --syn-type: #0e7490;
+  --syn-function: #2563eb;
+  --syn-operator: #6d7268;
+  --syn-property: #9f1239;
   --surface: #fffdf8;
   --text: #20231f;
   --muted: #6d7268;
@@ -14,16 +23,6 @@
   --warn-bg: #fff3d6;
   --warn-text: #6b4a08;
   --warn-line: #ebd39b;
-  --syn-keyword: #7c3aed;
-  --syn-string: #2f6f4e;
-  --syn-number: #b45309;
-  --syn-comment: #858a80;
-  --syn-function: #2563eb;
-  --syn-type: #0e7490;
-  --syn-property: #9f1239;
-  --syn-operator: #6d7268;
-  --syn-invalid: #c0392b;
-  --syn-link: #2563eb;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -39,16 +38,14 @@
     --warn-bg: #3a2e14;
     --warn-text: #f0d695;
     --warn-line: #5d4a20;
-    --syn-keyword: #c4a7ff;
+    --syn-comment: #7d8577;
     --syn-string: #9ed4a9;
     --syn-number: #f0b76b;
-    --syn-comment: #7d8577;
-    --syn-function: #8ab4ff;
+    --syn-keyword: #c4a7ff;
     --syn-type: #7ed3df;
-    --syn-property: #f2a7b8;
+    --syn-function: #8ab4ff;
     --syn-operator: #b8beb0;
-    --syn-invalid: #ff8a8a;
-    --syn-link: #8ab4ff;
+    --syn-property: #f2a7b8;
   }
 }
 
@@ -153,31 +150,6 @@ body {
   border-radius: 50%;
 }
 
-.language {
-  max-width: 110px;
-  padding: 3px 4px;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.language:hover,
-.language:focus-visible {
-  border-color: var(--line);
-  background: var(--bg);
-  color: var(--text);
-  outline: none;
-}
-
-.language option {
-  background: var(--surface);
-  color: var(--text);
-}
-
 .identity {
   max-width: 190px;
   padding: 3px 6px;
@@ -242,6 +214,44 @@ body {
   height: 100%;
 }
 
+.cm-syn-comment {
+  color: var(--syn-comment);
+  font-style: italic;
+}
+
+.cm-syn-string {
+  color: var(--syn-string);
+}
+
+.cm-syn-number,
+.cm-syn-constant {
+  color: var(--syn-number);
+}
+
+.cm-syn-keyword {
+  color: var(--syn-keyword);
+}
+
+.cm-syn-type {
+  color: var(--syn-type);
+}
+
+.cm-syn-function {
+  color: var(--syn-function);
+}
+
+.cm-syn-operator {
+  color: var(--syn-operator);
+}
+
+.cm-syn-tag {
+  color: var(--syn-type);
+}
+
+.cm-syn-property {
+  color: var(--syn-property);
+}
+
 .loading {
   position: absolute;
   inset: 0;
@@ -275,10 +285,6 @@ body {
 
   .identity {
     max-width: 110px;
-  }
-
-  .language {
-    max-width: 88px;
   }
 
   .cm-line {

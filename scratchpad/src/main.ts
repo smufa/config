@@ -1,19 +1,22 @@
 import * as Y from "yjs";
 import { HocuspocusProvider } from "@hocuspocus/provider";
-import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import {
-  HighlightStyle,
-  StreamLanguage,
-  syntaxHighlighting,
-} from "@codemirror/language";
-import { tags } from "@lezer/highlight";
+  Compartment,
+  EditorState,
+  RangeSetBuilder,
+  StateEffect,
+  StateField,
+} from "@codemirror/state";
 import {
+  Decoration,
+  type DecorationSet,
   EditorView,
   drawSelection,
   dropCursor,
   keymap,
   placeholder,
 } from "@codemirror/view";
+import { parse as parseCode } from "gpu-lexer";
 import { defaultKeymap, indentWithTab } from "@codemirror/commands";
 import {
   yCollab,
@@ -29,113 +32,43 @@ import "./style.css";
 
 const NAME_KEY = "scratchpad.name";
 const COLOR_KEY = "scratchpad.color";
-const LANGUAGE_KEY = "scratchpad.language";
 
-type LanguageId =
-  | "plain"
-  | "javascript"
-  | "typescript"
-  | "python"
-  | "json"
-  | "markdown"
-  | "html"
-  | "css"
-  | "sql"
-  | "cpp"
-  | "rust"
-  | "go"
-  | "bash"
-  | "nix"
-  | "yaml";
-
-const LANGUAGE_IDS = new Set<string>([
-  "plain",
-  "javascript",
-  "typescript",
-  "python",
-  "json",
-  "markdown",
-  "html",
-  "css",
-  "sql",
-  "cpp",
-  "rust",
-  "go",
-  "bash",
-  "nix",
-  "yaml",
-]);
-
-const languageLoaders: Record<
-  Exclude<LanguageId, "plain">,
-  () => Promise<Extension>
-> = {
-  javascript: async () =>
-    (await import("@codemirror/lang-javascript")).javascript({ jsx: true }),
-  typescript: async () =>
-    (await import("@codemirror/lang-javascript")).javascript({
-      jsx: true,
-      typescript: true,
-    }),
-  python: async () => (await import("@codemirror/lang-python")).python(),
-  json: async () => (await import("@codemirror/lang-json")).json(),
-  markdown: async () => (await import("@codemirror/lang-markdown")).markdown(),
-  html: async () => (await import("@codemirror/lang-html")).html(),
-  css: async () => (await import("@codemirror/lang-css")).css(),
-  sql: async () => (await import("@codemirror/lang-sql")).sql(),
-  cpp: async () => (await import("@codemirror/lang-cpp")).cpp(),
-  rust: async () => (await import("@codemirror/lang-rust")).rust(),
-  go: async () => (await import("@codemirror/lang-go")).go(),
-  bash: async () => {
-    const { shell } = await import("@codemirror/legacy-modes/mode/shell");
-    return StreamLanguage.define(shell);
-  },
-  nix: async () => (await import("@replit/codemirror-lang-nix")).nix(),
-  yaml: async () => {
-    const { yaml } = await import("@codemirror/legacy-modes/mode/yaml");
-    return StreamLanguage.define(yaml);
-  },
+const SYNTAX_CLASSES: Record<string, string> = {
+  comment: "cm-syn-comment",
+  string: "cm-syn-string",
+  number: "cm-syn-number",
+  keyword: "cm-syn-keyword",
+  type: "cm-syn-type",
+  function: "cm-syn-function",
+  constant: "cm-syn-constant",
+  operator: "cm-syn-operator",
+  tag: "cm-syn-tag",
+  property: "cm-syn-property",
 };
 
-const highlightStyle = HighlightStyle.define([
-  {
-    tag: [tags.keyword, tags.operatorKeyword, tags.modifier],
-    color: "var(--syn-keyword)",
+// gpu-lexer reports confidence in sixteenths; leave uncertain spans plain so
+// the probabilistic labels do not add visual noise.
+const MIN_HIGHLIGHT_CONFIDENCE = 4 / 16;
+
+interface HighlightSpan {
+  type: string;
+  start: number;
+  end: number;
+  confidence?: number;
+}
+
+const highlightEffect = StateEffect.define<DecorationSet>();
+const highlightField = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(highlights, transaction) {
+    highlights = highlights.map(transaction.changes);
+    for (const effect of transaction.effects) {
+      if (effect.is(highlightEffect)) highlights = effect.value;
+    }
+    return highlights;
   },
-  {
-    tag: [tags.string, tags.special(tags.string), tags.regexp, tags.character],
-    color: "var(--syn-string)",
-  },
-  {
-    tag: [tags.number, tags.bool, tags.null, tags.atom, tags.constant(tags.name)],
-    color: "var(--syn-number)",
-  },
-  {
-    tag: [tags.comment, tags.meta],
-    color: "var(--syn-comment)",
-    fontStyle: "italic",
-  },
-  {
-    tag: [tags.function(tags.variableName), tags.labelName, tags.attributeName],
-    color: "var(--syn-function)",
-  },
-  {
-    tag: [tags.typeName, tags.className, tags.namespace],
-    color: "var(--syn-type)",
-  },
-  { tag: [tags.propertyName], color: "var(--syn-property)" },
-  { tag: [tags.operator, tags.separator], color: "var(--syn-operator)" },
-  { tag: [tags.tagName], color: "var(--syn-keyword)" },
-  {
-    tag: [tags.link, tags.url],
-    color: "var(--syn-link)",
-    textDecoration: "underline",
-  },
-  { tag: [tags.invalid], color: "var(--syn-invalid)" },
-  { tag: tags.heading, fontWeight: "700" },
-  { tag: tags.strong, fontWeight: "700" },
-  { tag: tags.emphasis, fontStyle: "italic" },
-]);
+  provide: (field) => EditorView.decorations.from(field),
+});
 const COLORS = [
   "#2f6f4e",
   "#2563eb",
@@ -248,7 +181,6 @@ function safeColor(value: unknown) {
 const identity = loadIdentity();
 
 const peersEl = element("peers");
-const languageSelect = element<HTMLSelectElement>("language");
 const identityButton = element<HTMLButtonElement>("identity");
 const statusEl = element("status");
 const statusText = element("status-text");
@@ -261,7 +193,6 @@ const counterEl = element("counter");
 const ydoc = new Y.Doc();
 const ytext = ydoc.getText(TEXT_FIELD);
 const editable = new Compartment();
-const languageCompartment = new Compartment();
 
 let view: EditorView | undefined;
 let provider: HocuspocusProvider;
@@ -271,31 +202,130 @@ let syncedOnce = false;
 let editorEnabled = false;
 let blockedAtLimit = false;
 let statsFrame = 0;
-let languageRequest = 0;
+let highlightTimer: number | undefined;
+let highlightRevision = 0;
+let highlightParsing = false;
+let highlightRerun = false;
+let highlighterUnavailable = false;
+let useCpuHighlighter = false;
+let fallbackWorker: Worker | undefined;
+let fallbackRequestId = 0;
+const fallbackPending = new Map<
+  number,
+  {
+    resolve: (spans: HighlightSpan[]) => void;
+    reject: (error: Error) => void;
+  }
+>();
 
-function savedLanguage(): LanguageId {
-  const saved = storageGet(LANGUAGE_KEY);
-  if (saved && LANGUAGE_IDS.has(saved)) return saved as LanguageId;
-  return "plain";
+function parseWithCpuFallback(text: string): Promise<HighlightSpan[]> {
+  if (!fallbackWorker) {
+    fallbackWorker = new Worker(new URL("./inkling/worker.ts", import.meta.url), {
+      type: "module",
+    });
+    fallbackWorker.onmessage = (
+      event: MessageEvent<{
+        id: number;
+        spans?: HighlightSpan[];
+        error?: string;
+      }>,
+    ) => {
+      const pending = fallbackPending.get(event.data.id);
+      if (!pending) return;
+      fallbackPending.delete(event.data.id);
+      if (event.data.spans) pending.resolve(event.data.spans);
+      else pending.reject(new Error(event.data.error ?? "CPU highlighter failed"));
+    };
+    fallbackWorker.onerror = (event) => {
+      const error = new Error(event.message || "CPU highlighter worker error");
+      for (const pending of fallbackPending.values()) pending.reject(error);
+      fallbackPending.clear();
+    };
+  }
+
+  const id = ++fallbackRequestId;
+  return new Promise((resolve, reject) => {
+    fallbackPending.set(id, { resolve, reject });
+    fallbackWorker!.postMessage({ id, text });
+  });
 }
 
-async function applyLanguage(id: LanguageId) {
-  languageSelect.value = id;
-  const request = ++languageRequest;
-  if (id === "plain") {
-    view?.dispatch({ effects: languageCompartment.reconfigure([]) });
+async function parseHighlights(currentView: EditorView, revision: number) {
+  if (highlightParsing) {
+    highlightRerun = true;
     return;
   }
+  highlightParsing = true;
 
   try {
-    const extension = await languageLoaders[id]();
-    if (request !== languageRequest || !view) return;
-    view.dispatch({
-      effects: languageCompartment.reconfigure(extension),
+    const text = currentView.state.doc.toString();
+    if (text.trim().length === 0) {
+      if (revision === highlightRevision) {
+        currentView.dispatch({ effects: highlightEffect.of(Decoration.none) });
+      }
+      return;
+    }
+
+    let spans: HighlightSpan[];
+    if (!useCpuHighlighter) {
+      try {
+        spans = await parseCode(text);
+      } catch (error) {
+        useCpuHighlighter = true;
+        console.info(
+          "WebGPU neural highlighter unavailable; using the CPU fallback.",
+          error,
+        );
+        spans = await parseWithCpuFallback(text);
+      }
+    } else {
+      spans = await parseWithCpuFallback(text);
+    }
+    if (revision !== highlightRevision) return;
+
+    const builder = new RangeSetBuilder<Decoration>();
+    for (const span of spans) {
+      if (
+        span.confidence !== undefined &&
+        span.confidence < MIN_HIGHLIGHT_CONFIDENCE
+      ) {
+        continue;
+      }
+      const className = SYNTAX_CLASSES[span.type];
+      if (!className) continue;
+      const from = Math.max(0, Math.min(span.start, text.length));
+      const to = Math.max(from, Math.min(span.end, text.length));
+      if (to > from) {
+        builder.add(from, to, Decoration.mark({ class: className }));
+      }
+    }
+    currentView.dispatch({
+      effects: highlightEffect.of(builder.finish()),
     });
   } catch (error) {
-    console.error("Failed to load syntax highlighting:", error);
+    highlighterUnavailable = true;
+    window.clearTimeout(highlightTimer);
+    console.info(
+      "Neural syntax highlighting is unavailable; showing plain text.",
+      error,
+    );
+    currentView.dispatch({ effects: highlightEffect.of(Decoration.none) });
+  } finally {
+    highlightParsing = false;
+    if (highlightRerun) {
+      highlightRerun = false;
+      scheduleHighlight(currentView, 0);
+    }
   }
+}
+
+function scheduleHighlight(currentView: EditorView, delay = 120) {
+  if (highlighterUnavailable) return;
+  const revision = ++highlightRevision;
+  window.clearTimeout(highlightTimer);
+  highlightTimer = window.setTimeout(() => {
+    void parseHighlights(currentView, revision);
+  }, delay);
 }
 
 function updateIdentityButton() {
@@ -397,13 +427,6 @@ function limitFilter() {
   });
 }
 
-languageSelect.addEventListener("change", () => {
-  const value = languageSelect.value;
-  if (!LANGUAGE_IDS.has(value)) return;
-  storageSet(LANGUAGE_KEY, value);
-  void applyLanguage(value as LanguageId);
-});
-
 identityButton.addEventListener("click", () => {
   const answer = window.prompt("Display name", identity.name);
   if (answer === null) return;
@@ -471,8 +494,10 @@ view = new EditorView({
       keymap.of([...yUndoManagerKeymap, ...defaultKeymap, indentWithTab]),
       yCollab(ytext, awareness),
       limitFilter(),
-      languageCompartment.of([]),
-      syntaxHighlighting(highlightStyle),
+      highlightField,
+      EditorView.updateListener.of((update) => {
+        if (update.docChanged) scheduleHighlight(update.view);
+      }),
       EditorView.theme({
         "&": {
           height: "100%",
@@ -518,6 +543,6 @@ view = new EditorView({
 ytext.observe(scheduleStats);
 refreshStats();
 renderStatus();
-void applyLanguage(savedLanguage());
+scheduleHighlight(view);
 
 if (provider.isSynced) activate();
