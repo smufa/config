@@ -24,8 +24,10 @@ COMIN="${COMIN:-$(command -v comin || true)}"
 COMIN="${COMIN:-/run/current-system/sw/bin/comin}"
 JOURNALCTL="${JOURNALCTL:-$(command -v journalctl || true)}"
 JOURNALCTL="${JOURNALCTL:-/run/current-system/sw/bin/journalctl}"
+SYSTEMCTL="${SYSTEMCTL:-$(command -v systemctl || true)}"
+SYSTEMCTL="${SYSTEMCTL:-/run/current-system/sw/bin/systemctl}"
 
-for bin in "$COMIN" "$JOURNALCTL"; do
+for bin in "$COMIN" "$JOURNALCTL" "$SYSTEMCTL"; do
   if [[ ! -x $bin ]]; then
     echo "error: required executable not found: $bin" >&2
     exit 1
@@ -50,6 +52,7 @@ sed -i \
 sed -i \
   -e "s|@COMIN@|$COMIN|g" \
   -e "s|@JOURNALCTL@|$JOURNALCTL|g" \
+  -e "s|@SYSTEMCTL@|$SYSTEMCTL|g" \
   "$stage/extension.js"
 
 rm -rf "$DEST_DIR"

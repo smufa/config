@@ -45,3 +45,33 @@
 .comin-error {
   color: #ff7c75;
 }
+
+.comin-phase-updating {
+  color: #f6d32d;
+}
+
+.comin-phase-failed {
+  color: #ff7c75;
+}
+
+.comin-phase-suspended {
+  color: #f6d32d;
+}
+
+.comin-phase-reboot {
+  color: #f6d32d;
+}
+
+.comin-phase-offline {
+  color: #9a9996;
+}
+
+.comin-section-title {
+  font-weight: bold;
+}
+
+.comin-log {
+  font-family: monospace;
+  font-size: 0.85em;
+  color: #b0b0b0;
+}

@@ -7,7 +7,7 @@
 
 stdenvNoCC.mkDerivation {
   pname = "gnome-shell-extension-comin-status";
-  version = "1";
+  version = "2";
   src = ./.;
 
   dontBuild = true;
@@ -19,7 +19,8 @@ stdenvNoCC.mkDerivation {
     cp metadata.json extension.js stylesheet.css "$extensionDir/"
     substituteInPlace "$extensionDir/extension.js" \
       --replace-fail "@COMIN@" "${lib.getExe comin}" \
-      --replace-fail "@JOURNALCTL@" "${lib.getExe' systemd "journalctl"}"
+      --replace-fail "@JOURNALCTL@" "${lib.getExe' systemd "journalctl"}" \
+      --replace-fail "@SYSTEMCTL@" "${lib.getExe' systemd "systemctl"}"
     runHook postInstall
   '';
 }

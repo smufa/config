@@ -1,6 +1,8 @@
 { config, hostName, ... }:
 
 {
+  imports = [ ./comin-status-api.nix ];
+
   sops.secrets."tailscale/authkey" = {
     sopsFile = ../secrets/tailscale/${hostName}.yaml;
     key = "authkey";

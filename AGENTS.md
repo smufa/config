@@ -57,6 +57,8 @@ modules/
   desktop.nix              # shared GNOME/X11 desktop (imported by GUI hosts)
   home-manager.nix         # wires home-manager into NixOS, selecting the host variant
   comin.nix                # comin GitOps deployment configuration
+  comin-status-api.nix     # tailnet-only JSON status service on tailscale hosts
+  comin-status-api.py      # Python server for comin + host health JSON
   tailscale.nix            # Headscale client wiring (imported by kista/tablet/vps for now)
   rtl88x2eu.nix            # opt-in out-of-tree 8812eu WiFi driver module (disabled)
   rtl88x2eu-package.nix    # the driver derivation, built by the module above
@@ -300,8 +302,10 @@ Home-manager is integrated through `home-manager.nixosModules.home-manager`
   with `python.languageServer = "None"`), gnome-shell extensions (appindicator,
   launch-new-instance, gsconnect, the custom `comin-status@enei.si` panel
   indicator showing live comin eval/build/deploy state, and
-  `hot-reload@thesalaty.github.io` for extension development). Used by `kista`,
-  `l14`, `tablet`.
+  `hot-reload@thesalaty.github.io` for extension development). The comin-status
+  extension also polls the other tailnet hosts' read-only JSON API on port 8092
+  (via `comin-status-api` on `kista`/`tablet`/`vps`) for their comin state,
+  tailnet online status, and host details. Used by `kista`, `l14`, `tablet`.
 - **`headless` variant** (`home/enei/headless.nix`) — shell tools only. Used by
   `bc250` and `vps`.
 
