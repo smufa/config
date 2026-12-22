@@ -36,6 +36,10 @@
   # the system always ends up hibernating after the delay above.
   systemd.services.systemd-suspend = {
     serviceConfig.ExecStart = lib.mkForce [
+      # Empty entry resets systemd's inherited ExecStart from the base unit;
+      # without it the drop-in appends to `systemd-sleep suspend` instead of
+      # replacing it.
+      ""
       "${config.systemd.package}/lib/systemd/systemd-sleep suspend-then-hibernate"
     ];
   };
